@@ -20,10 +20,12 @@ type Props = {
   baris: "prodi" | "periode";
   caption: string;
   drillHref: (perKey: number, prodi: string, kategori: string) => string;
+  /** Nama kolom yang lebih mudah dibaca, ditampilkan sebagai keterangan di atas tabel. */
+  legend?: Record<string, string>;
 };
 
 /** Tabel silang periode × prodi × kategori (pivot), seperti Tabel 3, 5, dan 7 laporan. Setiap angka bisa di-drill-down. */
-export function OlapPivot({ rows, kategori, baris, caption, drillHref }: Props) {
+export function OlapPivot({ rows, kategori, baris, caption, drillHref, legend }: Props) {
   if (!rows.length) return <p className="py-4 text-sm text-slate-600">Tidak ada data untuk filter ini.</p>;
   const periods = [...new Map(rows.map((r) => [r.per_key, r.per_label])).entries()].sort((a, b) => a[0] - b[0]);
   const prodis = [...new Set(rows.map((r) => r.prodi))].sort();
@@ -43,8 +45,11 @@ export function OlapPivot({ rows, kategori, baris, caption, drillHref }: Props) 
   const heat = (n: number, kat: string) => (n ? { background: warna(kat, Number((0.1 + 0.35 * (n / max)).toFixed(2))) } : undefined);
   const columnTotal = (groupKey: string, kat: string) => rowItems.reduce((sum, r) => sum + cell(r.key, groupKey, kat).n, 0);
 
+  const header = (k: string) => legend?.[k]?.replace(/ \(.*\)$/, "") ?? kategoriLabel(k);
+
   return (
     <div className="overflow-x-auto">
+      {legend ? <p className="olap-legend">{kategori.map((k) => <span key={k}><i style={{ background: warna(k, 0.75) }} />{legend[k] ?? kategoriLabel(k)}</span>)}</p> : null}
       <table className="olap-pivot w-full text-sm">
         <caption className="sr-only">{caption}</caption>
         <thead>
@@ -53,7 +58,7 @@ export function OlapPivot({ rows, kategori, baris, caption, drillHref }: Props) 
             {groups.map((g) => <th key={g.key} colSpan={kategori.length} scope="colgroup">{g.label}</th>)}
             <th rowSpan={2} scope="col">Total</th>
           </tr>
-          <tr>{groups.map((g) => kategori.map((k) => <th key={`${g.key}-${k}`} scope="col">{kategoriLabel(k)}</th>))}</tr>
+          <tr>{groups.map((g) => kategori.map((k) => <th key={`${g.key}-${k}`} scope="col">{header(k)}</th>))}</tr>
         </thead>
         <tbody>
           {rowItems.map((r) => (
@@ -79,32 +84,48 @@ export function OlapPivot({ rows, kategori, baris, caption, drillHref }: Props) 
   );
 }
 
-/** Grafik batang bertumpuk per periode. Angka lengkap tetap ada di tabel pivot. */
+/** Skala sumbu X yang mudah dibaca: kelipatan 1, 2, 5, 10, 20, ... */
+function skala(maxValue: number) {
+  const steps = [1, 2, 5, 10, 20, 25, 50, 100, 200, 500];
+  const step = steps.find((s) => maxValue / s <= 5) ?? Math.ceil(maxValue / 5);
+  const max = Math.max(step, Math.ceil(maxValue / step) * step);
+  return { max, step, ticks: Array.from({ length: max / step + 1 }, (_, i) => i * step) };
+}
+
+/** Grafik batang bertumpuk per periode, dengan sumbu angka dan rincian saat hover. */
 export function OlapBars({ rows, kategori, title }: { rows: PivotRow[]; kategori: string[]; title: string }) {
   const periods = [...new Map(rows.map((r) => [r.per_key, r.per_label])).entries()].sort((a, b) => a[0] - b[0]);
-  const sums = periods.map(([key, label]) => ({
-    label,
-    parts: kategori.map((k) => rows.filter((r) => r.per_key === key && r.kategori === k).reduce((s, r) => s + r.n, 0)),
-  }));
-  const max = Math.max(1, ...sums.map((s) => s.parts.reduce((a, b) => a + b, 0)));
   if (!periods.length) return null;
+  const sums = periods.map(([key, label]) => {
+    const parts = kategori.map((k) => rows.filter((r) => r.per_key === key && r.kategori === k).reduce((s, r) => s + r.n, 0));
+    return { label, parts, total: parts.reduce((a, b) => a + b, 0) };
+  });
+  const { max, step, ticks } = skala(Math.max(1, ...sums.map((s) => s.total)));
+  const grid = { backgroundSize: `${(step / max) * 100}% 100%` };
   return (
     <figure className="olap-bars" aria-label={title}>
       <figcaption>
         {kategori.map((k) => <span key={k}><i style={{ background: warna(k, 0.75) }} />{kategoriLabel(k)}</span>)}
       </figcaption>
-      {sums.map((s) => {
-        const total = s.parts.reduce((a, b) => a + b, 0);
-        return (
-          <div key={s.label} className="olap-bar-row">
-            <span>{s.label}</span>
-            <div className="olap-bar" style={{ width: `${(total / max) * 100}%` }} title={`${s.label}: ${total}`}>
-              {s.parts.map((n, i) => n ? <span key={kategori[i]} style={{ flexGrow: n, background: warna(kategori[i], 0.75) }} title={`${kategoriLabel(kategori[i])}: ${n}`} /> : null)}
+      {sums.map((s) => (
+        <div key={s.label} className="olap-bar-row" tabIndex={0}>
+          <span>{s.label}</span>
+          <div className="olap-bar-track" style={grid}>
+            <div className="olap-bar" style={{ width: `${(s.total / max) * 100}%` }}>
+              {s.parts.map((n, i) => n ? <span key={kategori[i]} style={{ flexGrow: n, background: warna(kategori[i], 0.75) }} /> : null)}
             </div>
-            <strong>{total}</strong>
+            <div className="olap-tip" role="tooltip">
+              <strong>{s.label}</strong>
+              {kategori.map((k, i) => <span key={k}><i style={{ background: warna(k, 0.75) }} />{kategoriLabel(k)}<b>{s.parts[i]}</b></span>)}
+              <span className="olap-tip-total">Total<b>{s.total}</b></span>
+            </div>
           </div>
-        );
-      })}
+        </div>
+      ))}
+      <div className="olap-bar-row olap-axis" aria-hidden="true">
+        <span />
+        <div className="olap-axis-track">{ticks.map((t) => <span key={t} style={{ left: `${(t / max) * 100}%` }}>{t}</span>)}</div>
+      </div>
     </figure>
   );
 }

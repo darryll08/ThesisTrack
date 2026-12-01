@@ -15,6 +15,10 @@ import { prisma } from "@/lib/prisma";
 const KEYS = ["tahun", "kuartal", "prodi", "level", "baris", "risiko", "review", "durasi"] as const;
 const fmt = (value: number | null | undefined, digits = 1) =>
   value === null || value === undefined ? "—" : value.toLocaleString("id-ID", { maximumFractionDigits: digits });
+const DURASI_LEGEND = {
+  "0-4 bulan": "Cepat (0-4 bulan)", "4-8 bulan": "Tepat waktu (4-8 bulan)",
+  "8-12 bulan": "Lambat (8-12 bulan)", PERLU_VERIFIKASI: "Perlu verifikasi (> 12 bulan)",
+};
 const pct = (part: number, whole: number) => (whole ? `${fmt((part / whole) * 100)}%` : "—");
 
 type Params = Record<string, string | string[] | undefined>;
@@ -69,6 +73,8 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/koordi
     include: { milestones: true },
   });
   const analytics = calculateAnalytics(items);
+  const selesai = items.filter((item) => item.status === TugasAkhirStatus.COMPLETED).length;
+  const aktif = items.length - selesai;
   const warehouse = await loadWarehouse(f, drill);
   const drillHref = (dd: string) => (perKey: number, prodi: string, kategori: string) =>
     `${hrefWith(params, { dd, dper: perKey, dprodi: prodi, dkat: kategori })}#${dd}`;
@@ -77,19 +83,22 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/koordi
 
   return <main className="mx-auto min-h-screen max-w-7xl space-y-6 p-6 sm:p-10">
     <PageHeader eyebrow="OPERASIONAL AKADEMIK" title="Analytics Tugas Akhir" />
-    <p className="population-note">Populasi analisis <strong>{analytics.population}</strong> TA ACTIVE + COMPLETED</p>
+    <section className="ta-count" aria-label="Jumlah tugas akhir">
+      <p><strong>{analytics.population}</strong> tugas akhir</p>
+      <div className="ta-split" aria-hidden="true">{aktif ? <span className="is-aktif" style={{ flexGrow: aktif }} /> : null}{selesai ? <span className="is-selesai" style={{ flexGrow: selesai }} /> : null}</div>
+      <p className="ta-legend"><span><i className="is-aktif" />Sedang dikerjakan <b>{aktif}</b></span><span><i className="is-selesai" />Selesai <b>{selesai}</b></span></p>
+    </section>
     <section className="analytics-metrics">
       <article><p>Rata-rata Progress Roadmap</p><strong>{analytics.averageRoadmapCompletion === null ? "N/A" : analytics.averageRoadmapCompletion.toFixed(1)}{analytics.averageRoadmapCompletion === null ? null : <span>%</span>}</strong><div className="metric-meter" aria-hidden="true"><span style={{ width: `${analytics.averageRoadmapCompletion ?? 0}%` }} /></div></article>
       <article><p>Mahasiswa Selesai</p><strong>{analytics.completedPercentage.toFixed(1)}<span>%</span></strong><div className="metric-meter" aria-hidden="true"><span style={{ width: `${analytics.completedPercentage}%` }} /></div></article>
     </section>
-    <section className="analytics-distribution"><div className="section-title"><p className="eyebrow">PERSONAL ROADMAP</p><h2>Penggunaan Roadmap</h2></div><div className="space-y-4"><div className="distribution-row"><div><span>TA dengan roadmap</span><strong>{analytics.withRoadmap}</strong></div></div><div className="distribution-row"><div><span>TA tanpa roadmap</span><strong>{analytics.withoutRoadmap}</strong></div></div></div></section>
 
-    {warehouse.state === "unconfigured" ? <p role="status" className="rounded bg-amber-50 p-4 text-sm text-amber-900">Data warehouse belum terhubung.</p> : null}
-    {warehouse.state === "error" ? <p role="alert" className="rounded bg-red-50 p-4 text-sm text-red-800">Data warehouse gagal dibaca.</p> : null}
+    {warehouse.state === "unconfigured" ? <p role="status" className="rounded bg-amber-50 p-4 text-sm text-amber-900">Data riwayat belum tersedia.</p> : null}
+    {warehouse.state === "error" ? <p role="alert" className="rounded bg-red-50 p-4 text-sm text-red-800">Data riwayat gagal dimuat.</p> : null}
 
     {warehouse.state === "ready" ? <>
       <section className="olap-panel">
-        <div className="section-title"><p className="eyebrow">DATA WAREHOUSE</p><h2>Analisis OLAP</h2></div>
+        <div className="section-title"><p className="eyebrow">DATA PER PERIODE</p><h2>Perbandingan per Periode dan Prodi</h2></div>
         <p className="text-sm text-slate-600">
           {warehouse.options.refresh
             ? <>Data per {formatJakartaDateTime(warehouse.options.refresh.finished_at)}</>
@@ -109,7 +118,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/koordi
       </section>
 
       <section id="dw1" className="olap-panel">
-        <div className="section-title"><p className="eyebrow">DW 1 · MONITORING PROGRES DAN RISIKO</p><h2>Distribusi Risiko TA per {perLabel}</h2></div>
+        <div className="section-title"><p className="eyebrow">PROGRES DAN RISIKO</p><h2>Risiko Keterlambatan per {perLabel}</h2></div>
         <OlapBars rows={warehouse.dw1.pivot} kategori={warehouse.dw1.kategori} title="Distribusi risiko per periode" />
         <OlapPivot rows={warehouse.dw1.pivot} kategori={warehouse.dw1.kategori} baris={baris} caption="Distribusi risiko per prodi dan periode" drillHref={drillHref("dw1")} />
         <div className="olap-grid">
@@ -117,7 +126,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/koordi
             <thead><tr><th>{perLabel}</th><th>TA aktif</th><th>Risiko tinggi</th><th>% tinggi</th><th>Rata-rata progres</th><th>Tanpa roadmap</th></tr></thead>
             <tbody>{warehouse.dw1.ringkas.map((r) => <tr key={r.per_key}><th scope="row">{r.per_label}</th><td>{r.aktif}</td><td>{r.tinggi}</td><td>{pct(r.tinggi, r.aktif)}</td><td>{r.rata_progres === null ? "—" : `${fmt(r.rata_progres)}%`}</td><td>{r.tanpa_roadmap}</td></tr>)}</tbody>
           </table>
-          {!f.risiko ? <table className="olap-table"><caption>Proporsi risiko TINGGI per prodi</caption>
+          {!f.risiko ? <table className="olap-table"><caption>Risiko tinggi per prodi</caption>
             <thead><tr><th>Prodi</th><th>TA aktif</th><th>Tinggi</th><th>Proporsi</th></tr></thead>
             <tbody>{[...new Set(warehouse.dw1.pivot.map((r) => r.prodi))].sort().map((prodi) => {
               const rows = warehouse.dw1.pivot.filter((r) => r.prodi === prodi);
@@ -127,13 +136,13 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/koordi
             })}</tbody>
           </table> : null}
         </div>
-        {drill?.dw === "dw1" && warehouse.detail ? <DrillPanel title={`Drill-down: ${drill.prodi} · ${kategoriLabel(drill.kategori)}`} close={closeDrill("dw1")}
+        {drill?.dw === "dw1" && warehouse.detail ? <DrillPanel title={`${drill.prodi} · ${kategoriLabel(drill.kategori)}`} close={closeDrill("dw1")}
           head={["NIM", "Mahasiswa", "Periode", "Status TA", "Progres", "Hari tanpa aktivitas"]}
           rows={(warehouse.detail as Awaited<ReturnType<typeof progresDetail>>).map((r) => [r.nim ?? "—", r.nama, r.periode, r.status, `${fmt(r.persen_progres)}%`, fmt(r.hari_tanpa_aktivitas, 0)])} /> : null}
       </section>
 
       <section id="dw2" className="olap-panel">
-        <div className="section-title"><p className="eyebrow">DW 2 · ANALISIS BIMBINGAN</p><h2>Pengajuan Bimbingan per {perLabel}</h2></div>
+        <div className="section-title"><p className="eyebrow">BIMBINGAN</p><h2>Pengajuan Bimbingan per {perLabel}</h2></div>
         <OlapBars rows={warehouse.dw2.pivot} kategori={warehouse.dw2.kategori} title="Pengajuan bimbingan per periode" />
         <OlapPivot rows={warehouse.dw2.pivot} kategori={warehouse.dw2.kategori} baris={baris} caption="Pengajuan bimbingan per prodi, periode, dan status review" drillHref={drillHref("dw2")} />
         <div className="olap-grid">
@@ -141,32 +150,32 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/koordi
             <thead><tr><th>{perLabel}</th><th>Pengajuan</th><th>Review selesai</th><th>% perlu revisi</th><th>Rata-rata jam respons</th></tr></thead>
             <tbody>{warehouse.dw2.ringkas.map((r) => <tr key={r.per_key}><th scope="row">{r.per_label}</th><td>{r.pengajuan}</td><td>{r.review}</td><td>{pct(r.revisi, r.review)}</td><td>{fmt(r.jam)}</td></tr>)}</tbody>
           </table>
-          <table className="olap-table"><caption>Beban review per dosen</caption>
+          <table className="olap-table"><caption>Review per dosen</caption>
             <thead><tr><th>Dosen</th><th>Review</th><th>% revisi</th><th>Jam respons</th></tr></thead>
             <tbody>{warehouse.dw2.dosen.map((d) => <tr key={`${d.nama_dosen}-${d.nip}`}><th scope="row">{d.nama_dosen}</th><td>{d.review}</td><td>{pct(d.revisi, d.review)}</td><td>{fmt(d.jam)}</td></tr>)}</tbody>
           </table>
         </div>
-        {drill?.dw === "dw2" && warehouse.detail ? <DrillPanel title={`Drill-down: ${drill.prodi} · ${kategoriLabel(drill.kategori)}`} close={closeDrill("dw2")}
+        {drill?.dw === "dw2" && warehouse.detail ? <DrillPanel title={`${drill.prodi} · ${kategoriLabel(drill.kategori)}`} close={closeDrill("dw2")}
           head={["NIM", "Mahasiswa", "Dosen", "Jumlah", "Rata-rata jam respons"]}
           rows={(warehouse.detail as Awaited<ReturnType<typeof bimbinganDetail>>).map((r) => [r.nim ?? "—", r.nama, r.nama_dosen, String(r.jumlah), fmt(r.jam)])} /> : null}
       </section>
 
       <section id="dw3" className="olap-panel">
-        <div className="section-title"><p className="eyebrow">DW 3 · ANALISIS PENYELESAIAN</p><h2>Penyelesaian TA per {perLabel} Selesai</h2></div>
+        <div className="section-title"><p className="eyebrow">PENYELESAIAN</p><h2>TA Selesai per {perLabel}</h2></div>
         <OlapBars rows={warehouse.dw3.pivot} kategori={warehouse.dw3.kategori} title="Penyelesaian per periode" />
-        <OlapPivot rows={warehouse.dw3.pivot} kategori={warehouse.dw3.kategori} baris={baris} caption="Penyelesaian per prodi, periode selesai, dan kategori durasi" drillHref={drillHref("dw3")} />
+        <OlapPivot rows={warehouse.dw3.pivot} kategori={warehouse.dw3.kategori} baris={baris} caption="Penyelesaian per prodi, periode selesai, dan lama pengerjaan" drillHref={drillHref("dw3")} legend={DURASI_LEGEND} />
         <p className="olap-note">Belum selesai: <strong>{warehouse.dw3.belumSelesai}</strong> TA</p>
         <div className="olap-grid">
           <table className="olap-table"><caption>Ringkasan per {perLabel.toLowerCase()} selesai</caption>
             <thead><tr><th>{perLabel}</th><th>Selesai</th><th>Rata-rata hari</th><th>Rata-rata bulan</th></tr></thead>
             <tbody>{warehouse.dw3.ringkas.map((r) => <tr key={r.per_key}><th scope="row">{r.per_label}</th><td>{r.selesai}</td><td>{fmt(r.rata_hari, 0)}</td><td>{fmt(r.rata_bulan)}</td></tr>)}</tbody>
           </table>
-          <table className="olap-table"><caption>Proporsi selesai per kohort (kuartal mulai)</caption>
-            <thead><tr><th>Kohort</th><th>TA</th><th>Selesai</th><th>Proporsi</th></tr></thead>
+          <table className="olap-table"><caption>Tingkat selesai berdasarkan waktu mulai</caption>
+            <thead><tr><th>Mulai</th><th>TA</th><th>Selesai</th><th>Persentase</th></tr></thead>
             <tbody>{warehouse.dw3.kohort.map((k) => <tr key={k.kohort}><th scope="row">{k.kohort}</th><td>{k.total}</td><td>{k.selesai}</td><td>{pct(k.selesai, k.total)}</td></tr>)}</tbody>
           </table>
         </div>
-        {drill?.dw === "dw3" && warehouse.detail ? <DrillPanel title={`Drill-down: ${drill.prodi} · ${kategoriLabel(drill.kategori)}`} close={closeDrill("dw3")}
+        {drill?.dw === "dw3" && warehouse.detail ? <DrillPanel title={`${drill.prodi} · ${kategoriLabel(drill.kategori)}`} close={closeDrill("dw3")}
           head={["NIM", "Mahasiswa", "Mulai", "Selesai", "Durasi (hari)", "Durasi (bulan)"]}
           rows={(warehouse.detail as Awaited<ReturnType<typeof penyelesaianDetail>>).map((r) => [r.nim ?? "—", r.nama, formatJakartaDate(r.tanggal_mulai), r.tanggal_selesai ? formatJakartaDate(r.tanggal_selesai) : "—", fmt(r.durasi_hari, 0), fmt(r.durasi_bulan)])} /> : null}
       </section>
