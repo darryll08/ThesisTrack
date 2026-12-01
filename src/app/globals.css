@@ -239,10 +239,10 @@ a[aria-current] .nav-icon { border-color: #ffffff40; background: #ffffff12; colo
 .auth-identity { max-width: 620px; margin: auto 0 11vh; }
 .auth-identity .eyebrow { color: var(--gold); }
 .auth-identity h2 { max-width: 610px; margin: 14px 0 20px; color: #fff; font-family: Georgia, serif; font-size: clamp(42px, 5vw, 72px); font-weight: 400; line-height: 1.06; letter-spacing: -2.5px; }
-.auth-identity > p:last-child { padding-left: 18px; border-left: 3px solid var(--gold); color: #dce7ec; font-size: 14px; line-height: 1.75; }
+.auth-identity > p:last-child { color: #dce7ec; font-size: 14px; line-height: 1.75; }
 .auth-photo-caption { color: #d1dde3; font-size: 9px; letter-spacing: 1.2px; text-transform: uppercase; }
 .auth-form-side { min-height: 100dvh; padding: 70px; background: #f4f4f1; }
-.auth-form-side > section { max-width: 430px; padding: 40px; border-top: 4px solid #0a639b; background: #fff; box-shadow: 0 24px 70px #203c4c16; }
+.auth-form-side > section { max-width: 430px; padding: 40px; background: #fff; box-shadow: 0 24px 70px #203c4c16; }
 .auth-form-side h1 { font-family: Georgia, serif; font-size: 36px; font-weight: 400; letter-spacing: -1px; }
 .auth-form-side input { border-radius: 2px; background: #fbfcfb; }
 .auth-form-side button[type=submit] { min-height: 48px; border-radius: 2px; background: #075381; box-shadow: 0 8px 20px #07376320; }

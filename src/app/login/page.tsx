@@ -16,8 +16,7 @@ export default async function LoginPage({
   return (
     <AuthFrame>
         <p className="eyebrow">AKSES SISTEM</p>
-        <h1 className="mt-2 text-3xl font-bold text-slate-950">Masuk ke ThesisTrack</h1>
-        <p className="mb-6 mt-2 text-slate-600">Gunakan akun FTMM yang telah terdaftar.</p>
+        <h1 className="mb-6 mt-2 text-3xl font-bold text-slate-950">Masuk ke ThesisTrack</h1>
         {params.passwordChanged === "1" ? (
           <p className="mb-5 rounded bg-green-50 p-3 text-sm text-green-800">
             Password berhasil diubah. Silakan masuk kembali.
