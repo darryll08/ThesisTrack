@@ -358,7 +358,11 @@ a[aria-current] .nav-icon { border-color: #ffffff40; background: #ffffff12; colo
 .olap-pivot th, .olap-pivot td { border: 1px solid #dde2e0; padding: 6px 10px; text-align: center; }
 .olap-pivot tbody th, .olap-pivot tfoot th { text-align: left; }
 .olap-pivot tfoot { font-weight: 700; background: #f4f5f1; }
-.olap-pivot a { color: #0a527e; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.app-content .olap-pivot td { padding: 8px 10px; vertical-align: middle; font-variant-numeric: tabular-nums; }
+.app-content .olap-pivot td a { min-height: 0; display: inline-flex; align-items: center; gap: 2px; color: var(--role-accent); font-weight: 700; text-decoration: none; }
+.app-content .olap-pivot td a svg { opacity: .7; }
+.app-content .olap-pivot td a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.app-content .olap-pivot td a:hover svg { opacity: 1; }
 .olap-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 20px; }
 .olap-grid > .olap-table { display: block; max-width: 100%; overflow-x: auto; }
 .olap-table { border-collapse: collapse; font-size: 13px; }

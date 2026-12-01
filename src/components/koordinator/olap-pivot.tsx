@@ -1,3 +1,4 @@
+import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import type { PivotRow } from "@/lib/dw/queries";
 
@@ -48,7 +49,7 @@ export function OlapPivot({ rows, kategori, baris, caption, drillHref }: Props) 
               <th scope="row">{r.label}</th>
               {groups.map((g) => kategori.map((k) => {
                 const c = cell(r.key, g.key, k);
-                return <td key={`${g.key}-${k}`}>{c.n ? <Link href={drillHref(c.perKey, c.prodi, k)} title="Drill-down ke daftar mahasiswa">{c.n}</Link> : <span className="text-slate-400">0</span>}</td>;
+                return <td key={`${g.key}-${k}`}>{c.n ? <Link href={drillHref(c.perKey, c.prodi, k)} title="Lihat daftar mahasiswa">{c.n}<ArrowUpRight size={12} aria-hidden="true" /></Link> : <span className="text-slate-400">0</span>}</td>;
               }))}
               <td className="font-semibold">{rowTotal(r.key)}</td>
             </tr>
