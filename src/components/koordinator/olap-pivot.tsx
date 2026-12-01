@@ -29,6 +29,9 @@ export function OlapPivot({ rows, kategori, baris, caption, drillHref }: Props) 
     return { perKey, prodi, n: value(perKey, prodi, kat) };
   };
   const rowTotal = (rowKey: string) => groups.reduce((sum, g) => sum + kategori.reduce((s, k) => s + cell(rowKey, g.key, k).n, 0), 0);
+  const max = Math.max(1, ...rows.map((r) => r.n));
+  // Heatmap pastel: makin banyak, makin pekat (maks 60% opacity).
+  const heat = (n: number) => (n ? { background: `hsl(252 45% 72% / ${(0.12 + 0.48 * (n / max)).toFixed(2)})` } : undefined);
   const columnTotal = (groupKey: string, kat: string) => rowItems.reduce((sum, r) => sum + cell(r.key, groupKey, kat).n, 0);
 
   return (
@@ -49,7 +52,7 @@ export function OlapPivot({ rows, kategori, baris, caption, drillHref }: Props) 
               <th scope="row">{r.label}</th>
               {groups.map((g) => kategori.map((k) => {
                 const c = cell(r.key, g.key, k);
-                return <td key={`${g.key}-${k}`}>{c.n ? <Link href={drillHref(c.perKey, c.prodi, k)} title="Lihat daftar mahasiswa">{c.n}<ArrowUpRight size={12} aria-hidden="true" /></Link> : <span className="text-slate-400">0</span>}</td>;
+                return <td key={`${g.key}-${k}`} style={heat(c.n)}>{c.n ? <Link href={drillHref(c.perKey, c.prodi, k)} title="Lihat daftar mahasiswa">{c.n}<ArrowUpRight size={9} strokeWidth={2.5} aria-hidden="true" /></Link> : <span className="text-slate-400">0</span>}</td>;
               }))}
               <td className="font-semibold">{rowTotal(r.key)}</td>
             </tr>

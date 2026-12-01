@@ -359,8 +359,8 @@ a[aria-current] .nav-icon { border-color: #ffffff40; background: #ffffff12; colo
 .olap-pivot tbody th, .olap-pivot tfoot th { text-align: left; }
 .olap-pivot tfoot { font-weight: 700; background: #f4f5f1; }
 .app-content .olap-pivot td { padding: 8px 10px; vertical-align: middle; font-variant-numeric: tabular-nums; }
-.app-content .olap-pivot td a { min-height: 0; display: inline-flex; align-items: center; gap: 2px; color: var(--role-accent); font-weight: 700; text-decoration: none; }
-.app-content .olap-pivot td a svg { opacity: .7; }
+.app-content .olap-pivot td a { min-height: 0; display: inline-flex; align-items: flex-start; gap: 1px; color: #2f2766; font-weight: 700; text-decoration: none; }
+.app-content .olap-pivot td a svg { margin-top: 1px; opacity: .45; }
 .app-content .olap-pivot td a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .app-content .olap-pivot td a:hover svg { opacity: 1; }
 .olap-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 20px; }
