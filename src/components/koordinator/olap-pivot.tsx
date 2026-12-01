@@ -92,7 +92,7 @@ function skala(maxValue: number) {
   return { max, step, ticks: Array.from({ length: max / step + 1 }, (_, i) => i * step) };
 }
 
-/** Grafik batang bertumpuk per periode, dengan sumbu angka dan rincian saat hover. */
+/** Grafik batang bertumpuk per periode: sumbu angka, total di ujung, dan jumlah per warna saat hover. */
 export function OlapBars({ rows, kategori, title }: { rows: PivotRow[]; kategori: string[]; title: string }) {
   const periods = [...new Map(rows.map((r) => [r.per_key, r.per_label])).entries()].sort((a, b) => a[0] - b[0]);
   if (!periods.length) return null;
@@ -108,23 +108,24 @@ export function OlapBars({ rows, kategori, title }: { rows: PivotRow[]; kategori
         {kategori.map((k) => <span key={k}><i style={{ background: warna(k, 0.75) }} />{kategoriLabel(k)}</span>)}
       </figcaption>
       {sums.map((s) => (
-        <div key={s.label} className="olap-bar-row" tabIndex={0}>
+        <div key={s.label} className="olap-bar-row">
           <span>{s.label}</span>
           <div className="olap-bar-track" style={grid}>
             <div className="olap-bar" style={{ width: `${(s.total / max) * 100}%` }}>
-              {s.parts.map((n, i) => n ? <span key={kategori[i]} style={{ flexGrow: n, background: warna(kategori[i], 0.75) }} /> : null)}
-            </div>
-            <div className="olap-tip" role="tooltip">
-              <strong>{s.label}</strong>
-              {kategori.map((k, i) => <span key={k}><i style={{ background: warna(k, 0.75) }} />{kategoriLabel(k)}<b>{s.parts[i]}</b></span>)}
-              <span className="olap-tip-total">Total<b>{s.total}</b></span>
+              {s.parts.map((n, i) => n ? (
+                <span key={kategori[i]} className="olap-seg" tabIndex={0} aria-label={`${s.label}, ${kategoriLabel(kategori[i])}: ${n}`} style={{ flexGrow: n, background: warna(kategori[i], 0.75) }}>
+                  <span className="olap-tip" role="tooltip"><i style={{ background: warna(kategori[i], 0.75) }} />{kategoriLabel(kategori[i])}<b>{n}</b></span>
+                </span>
+              ) : null)}
             </div>
           </div>
+          <strong className="olap-bar-total">{s.total}</strong>
         </div>
       ))}
       <div className="olap-bar-row olap-axis" aria-hidden="true">
         <span />
         <div className="olap-axis-track">{ticks.map((t) => <span key={t} style={{ left: `${(t / max) * 100}%` }}>{t}</span>)}</div>
+        <span />
       </div>
     </figure>
   );
