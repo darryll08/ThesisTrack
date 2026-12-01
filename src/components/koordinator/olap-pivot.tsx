@@ -2,7 +2,16 @@ import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import type { PivotRow } from "@/lib/dw/queries";
 
-const COLORS = ["#2f7d5b", "#c9962b", "#a1373f", "#51438c"];
+// Warna per kategori: baik = hijau, menengah = kuning, buruk = merah, lainnya = ungu.
+const HSL: Record<string, string> = {
+  hijau: "142 40% 52%", kuning: "43 85% 55%", merah: "0 65% 62%", ungu: "252 40% 64%",
+};
+const KATEGORI_WARNA: Record<string, keyof typeof HSL> = {
+  RENDAH: "hijau", SEDANG: "kuning", TINGGI: "merah",
+  TERVALIDASI: "hijau", MENUNGGU: "kuning", PERLU_REVISI: "merah",
+  "0-4 bulan": "hijau", "4-8 bulan": "kuning", "8-12 bulan": "merah", PERLU_VERIFIKASI: "ungu",
+};
+const warna = (kategori: string, alpha = 1) => `hsl(${HSL[KATEGORI_WARNA[kategori] ?? "ungu"]} / ${alpha})`;
 export const kategoriLabel = (value: string) => value.replaceAll("_", " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
 
 type Props = {
@@ -30,8 +39,8 @@ export function OlapPivot({ rows, kategori, baris, caption, drillHref }: Props) 
   };
   const rowTotal = (rowKey: string) => groups.reduce((sum, g) => sum + kategori.reduce((s, k) => s + cell(rowKey, g.key, k).n, 0), 0);
   const max = Math.max(1, ...rows.map((r) => r.n));
-  // Heatmap pastel: makin banyak, makin pekat (maks 60% opacity).
-  const heat = (n: number) => (n ? { background: `hsl(252 45% 72% / ${(0.12 + 0.48 * (n / max)).toFixed(2)})` } : undefined);
+  // Heatmap pastel per kategori: makin banyak, makin pekat (opacity 10-45%).
+  const heat = (n: number, kat: string) => (n ? { background: warna(kat, Number((0.1 + 0.35 * (n / max)).toFixed(2))) } : undefined);
   const columnTotal = (groupKey: string, kat: string) => rowItems.reduce((sum, r) => sum + cell(r.key, groupKey, kat).n, 0);
 
   return (
@@ -52,7 +61,7 @@ export function OlapPivot({ rows, kategori, baris, caption, drillHref }: Props) 
               <th scope="row">{r.label}</th>
               {groups.map((g) => kategori.map((k) => {
                 const c = cell(r.key, g.key, k);
-                return <td key={`${g.key}-${k}`} style={heat(c.n)}>{c.n ? <Link href={drillHref(c.perKey, c.prodi, k)} title="Lihat daftar mahasiswa">{c.n}<ArrowUpRight size={9} strokeWidth={2.5} aria-hidden="true" /></Link> : <span className="text-slate-400">0</span>}</td>;
+                return <td key={`${g.key}-${k}`} style={heat(c.n, k)}>{c.n ? <Link href={drillHref(c.perKey, c.prodi, k)} title="Lihat daftar mahasiswa">{c.n}<ArrowUpRight size={9} strokeWidth={2.5} aria-hidden="true" /></Link> : <span className="text-slate-400">0</span>}</td>;
               }))}
               <td className="font-semibold">{rowTotal(r.key)}</td>
             </tr>
@@ -82,7 +91,7 @@ export function OlapBars({ rows, kategori, title }: { rows: PivotRow[]; kategori
   return (
     <figure className="olap-bars" aria-label={title}>
       <figcaption>
-        {kategori.map((k, i) => <span key={k}><i style={{ background: COLORS[i % COLORS.length] }} />{kategoriLabel(k)}</span>)}
+        {kategori.map((k) => <span key={k}><i style={{ background: warna(k, 0.75) }} />{kategoriLabel(k)}</span>)}
       </figcaption>
       {sums.map((s) => {
         const total = s.parts.reduce((a, b) => a + b, 0);
@@ -90,7 +99,7 @@ export function OlapBars({ rows, kategori, title }: { rows: PivotRow[]; kategori
           <div key={s.label} className="olap-bar-row">
             <span>{s.label}</span>
             <div className="olap-bar" style={{ width: `${(total / max) * 100}%` }} title={`${s.label}: ${total}`}>
-              {s.parts.map((n, i) => n ? <span key={kategori[i]} style={{ flexGrow: n, background: COLORS[i % COLORS.length] }} title={`${kategoriLabel(kategori[i])}: ${n}`} /> : null)}
+              {s.parts.map((n, i) => n ? <span key={kategori[i]} style={{ flexGrow: n, background: warna(kategori[i], 0.75) }} title={`${kategoriLabel(kategori[i])}: ${n}`} /> : null)}
             </div>
             <strong>{total}</strong>
           </div>
