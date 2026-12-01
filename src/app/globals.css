@@ -393,3 +393,4 @@ a[aria-current] .nav-icon { border-color: #ffffff40; background: #ffffff12; colo
 .olap-drill { display: grid; gap: 10px; padding: 16px; border-left: 4px solid var(--role-accent); background: #f6f7f5; }
 .olap-drill h3 { font-size: 15px; font-weight: 700; }
 @media (max-width: 640px) { .olap-panel { padding: 18px; } .olap-bar-row { grid-template-columns: 64px 1fr; } }
+.analytics-metrics .metric-detail { display: block; margin-top: 10px; color: #61717a; font-size: 12px; }

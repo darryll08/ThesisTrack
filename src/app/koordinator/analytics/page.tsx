@@ -75,6 +75,8 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/koordi
   const analytics = calculateAnalytics(items);
   const selesai = items.filter((item) => item.status === TugasAkhirStatus.COMPLETED).length;
   const aktif = items.length - selesai;
+  const itemRoadmap = items.flatMap((item) => item.milestones);
+  const itemSelesai = itemRoadmap.filter((m) => m.status === "SELESAI").length;
   const warehouse = await loadWarehouse(f, drill);
   const drillHref = (dd: string) => (perKey: number, prodi: string, kategori: string) =>
     `${hrefWith(params, { dd, dper: perKey, dprodi: prodi, dkat: kategori })}#${dd}`;
@@ -89,8 +91,8 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/koordi
       <p className="ta-legend"><span><i className="is-aktif" />Sedang dikerjakan <b>{aktif}</b></span><span><i className="is-selesai" />Selesai <b>{selesai}</b></span></p>
     </section>
     <section className="analytics-metrics">
-      <article><p>Rata-rata Progress Roadmap</p><strong>{analytics.averageRoadmapCompletion === null ? "N/A" : analytics.averageRoadmapCompletion.toFixed(1)}{analytics.averageRoadmapCompletion === null ? null : <span>%</span>}</strong><div className="metric-meter" aria-hidden="true"><span style={{ width: `${analytics.averageRoadmapCompletion ?? 0}%` }} /></div></article>
-      <article><p>Mahasiswa Selesai</p><strong>{analytics.completedPercentage.toFixed(1)}<span>%</span></strong><div className="metric-meter" aria-hidden="true"><span style={{ width: `${analytics.completedPercentage}%` }} /></div></article>
+      <article><p>Rata-rata Progress Roadmap</p><strong>{analytics.averageRoadmapCompletion === null ? "N/A" : analytics.averageRoadmapCompletion.toFixed(1)}{analytics.averageRoadmapCompletion === null ? null : <span>%</span>}</strong><div className="metric-meter" aria-hidden="true"><span style={{ width: `${analytics.averageRoadmapCompletion ?? 0}%` }} /></div><small className="metric-detail">{itemSelesai} dari {itemRoadmap.length} item roadmap selesai</small></article>
+      <article><p>Mahasiswa Selesai</p><strong>{analytics.completedPercentage.toFixed(1)}<span>%</span></strong><div className="metric-meter" aria-hidden="true"><span style={{ width: `${analytics.completedPercentage}%` }} /></div><small className="metric-detail">{selesai} dari {analytics.population} TA</small></article>
     </section>
 
     {warehouse.state === "unconfigured" ? <p role="status" className="rounded bg-amber-50 p-4 text-sm text-amber-900">Data riwayat belum tersedia.</p> : null}
@@ -98,7 +100,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/koordi
 
     {warehouse.state === "ready" ? <>
       <section className="olap-panel">
-        <div className="section-title"><p className="eyebrow">TAMPILAN DATA</p><h2>Pilih Periode dan Prodi</h2></div>
+        <div className="section-title"><p className="eyebrow">DATA</p><h2>Pilih Periode dan Prodi</h2></div>
         <p className="text-sm text-slate-600">
           {warehouse.options.refresh
             ? <>Data per {formatJakartaDateTime(warehouse.options.refresh.finished_at)}</>
