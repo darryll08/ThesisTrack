@@ -1,6 +1,6 @@
-// Data demo untuk Data Warehouse: ±36 tugas akhir di 3 prodi dengan tanggal tersebar 2025-2026,
+// Data demo untuk Data Warehouse: 80 tugas akhir di 5 prodi dengan tanggal tersebar 2025-2026,
 // supaya laporan OLAP (Tabel 3, 5, 7) punya isi. Deterministik dan hanya untuk database non-production.
-// Jalankan: ALLOW_DEMO_DW_SEED=true DEMO_SEED_PASSWORD=... npm run demo:dw
+// Jalankan: ALLOW_DEMO_DW_SEED=true DEMO_SEED_PASSWORD=... npm run demo:dw  (tambah -- --reset untuk mengganti data demo lama)
 import {
   BimbinganStatus, PengajuanTopikStatus, PenggunaRole, PrismaClient,
   TaMilestoneStatus, TugasAkhirStatus, UjianTaJenis, UjianTaStatus,
@@ -28,13 +28,33 @@ async function main() {
   const password = process.env.DEMO_SEED_PASSWORD;
   if (!password?.trim()) throw new Error("Seed demo DW memerlukan DEMO_SEED_PASSWORD.");
   if (await prisma.pengguna.count({ where: { email: { endsWith: EMAIL } } })) {
-    console.log("Data demo DW sudah ada, tidak ditambah lagi.");
-    return;
+    if (!process.argv.includes("--reset")) {
+      console.log("Data demo DW sudah ada. Pakai --reset untuk menggantinya.");
+      return;
+    }
+    // Hanya menghapus data milik akun demo (@dwdemo...), urut dari tabel anak ke induk.
+    const demo = { email: { endsWith: EMAIL } };
+    const ta = { tugasAkhir: { mahasiswa: demo } };
+    await prisma.$transaction([
+      prisma.bimbingan.deleteMany({ where: { pembimbing: ta } }),
+      prisma.ujianTa.deleteMany({ where: ta }),
+      prisma.dokumen.deleteMany({ where: ta }),
+      prisma.taMilestone.deleteMany({ where: ta }),
+      prisma.pembimbing.deleteMany({ where: ta }),
+      prisma.pengajuanTopik.deleteMany({ where: ta }),
+      prisma.tindakLanjut.deleteMany({ where: ta }),
+      prisma.tugasAkhir.deleteMany({ where: { mahasiswa: demo } }),
+      prisma.pengguna.deleteMany({ where: demo }),
+    ]);
+    console.log("Data demo DW lama dihapus.");
   }
 
   const passwordHash = await hash(password, 12);
   const today = dateOnly(new Date());
-  const prodiData = [["TSD", "Teknologi Sains Data"], ["TI", "Teknik Industri"], ["TRKB", "Teknik Robotika dan Kecerdasan Buatan"]];
+  const prodiData = [
+    ["TSD", "Teknologi Sains Data"], ["TI", "Teknik Industri"], ["TRKB", "Teknik Robotika dan Kecerdasan Buatan"],
+    ["TE", "Teknik Elektro"], ["RN", "Rekayasa Nanoteknologi"],
+  ];
   const prodi = await Promise.all(prodiData.map(([kode, nama]) =>
     prisma.prodi.upsert({ where: { kode }, update: {}, create: { kode, nama } })));
   const ruangan = await prisma.ruangan.upsert({
@@ -43,19 +63,20 @@ async function main() {
   });
 
   const dosen = [];
-  for (let i = 1; i <= 6; i++) {
+  for (let i = 1; i <= 10; i++) {
     dosen.push(await prisma.pengguna.create({ data: {
       nama: `Dr. Dosen Demo ${i}`, email: `dosen${i}${EMAIL}`, passwordHash, role: PenggunaRole.DOSEN,
-      nimNip: `19800101201012${String(100 + i)}`, prodiId: prodi[(i - 1) % 3].id, mustChangePassword: false,
+      nimNip: `19800101201012${String(100 + i)}`, prodiId: prodi[(i - 1) % prodi.length].id, mustChangePassword: false,
     } }));
   }
 
   const summary = { ta: 0, bimbingan: 0, completed: 0 };
-  for (let i = 1; i <= 36; i++) {
-    const p = prodi[i % 6 < 3 ? 0 : i % 6 < 5 ? 1 : 2]; // TSD : TI : TRKB = 3 : 2 : 1
+  const sebaran = [0, 0, 0, 1, 1, 2, 2, 3, 3, 4]; // TSD 30%, TI/TRKB/TE 20%, RN 10%
+  for (let i = 1; i <= 80; i++) {
+    const p = prodi[sebaran[i % sebaran.length]];
     const mahasiswa = await prisma.pengguna.create({ data: {
       nama: `Mahasiswa Demo ${String(i).padStart(2, "0")}`, email: `mhs${i}${EMAIL}`, passwordHash,
-      role: PenggunaRole.MAHASISWA, nimNip: `1642990${String(i).padStart(2, "0")}`, prodiId: p.id, mustChangePassword: false,
+      role: PenggunaRole.MAHASISWA, nimNip: `164299${String(i).padStart(3, "0")}`, prodiId: p.id, mustChangePassword: false,
     } });
 
     const createdAt = atHour(addDays(new Date(Date.UTC(2025, 0, 6)), between(0, 560)), 9);
@@ -86,8 +107,8 @@ async function main() {
     } });
     if (!tanggalMulai) continue;
 
-    const d1 = dosen[(i * 2) % 6];
-    const d2 = dosen[(i * 2 + 1) % 6];
+    const d1 = dosen[(i * 2) % dosen.length];
+    const d2 = dosen[(i * 2 + 1) % dosen.length];
     const pembimbing = await Promise.all([d1, d2].map((d, index) => prisma.pembimbing.create({ data: {
       tugasAkhirId: ta.id, dosenId: d.id, urutan: index + 1, assignedAt: atHour(addDays(createdAt, 5), 8),
     } })));
@@ -113,7 +134,8 @@ async function main() {
 
     const jumlahBimbingan = between(2, 8);
     for (let b = 1; b <= jumlahBimbingan; b++) {
-      const submittedAt = atHour(addDays(tanggalMulai, Math.floor((span * b) / jumlahBimbingan)), between(8, 16));
+      // Tidak boleh di masa depan, supaya reviewedAt selalu setelah submittedAt.
+      const submittedAt = new Date(Math.min(atHour(addDays(tanggalMulai, Math.floor((span * b) / jumlahBimbingan)), between(8, 16)).getTime(), Date.now() - 12 * 3_600_000));
       const lastPending = b === jumlahBimbingan && status === "ACTIVE" && rand() < 0.4;
       const jamRespons = b === jumlahBimbingan ? between(2, 10) : between(2, 96);
       const reviewedAt = lastPending ? null : new Date(Math.min(submittedAt.getTime() + jamRespons * 3_600_000, Date.now()));
@@ -137,7 +159,7 @@ async function main() {
       }
     }
   }
-  console.log(`Data demo DW dibuat: ${summary.ta} TA (${summary.completed} selesai), ${summary.bimbingan} bimbingan, 6 dosen.`);
+  console.log(`Data demo DW dibuat: ${summary.ta} TA (${summary.completed} selesai), ${summary.bimbingan} bimbingan, ${dosen.length} dosen, ${prodi.length} prodi.`);
 }
 
 main()

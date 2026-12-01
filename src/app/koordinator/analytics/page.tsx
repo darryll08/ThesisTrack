@@ -11,7 +11,7 @@ import {
 } from "@/lib/dw/queries";
 import { prisma } from "@/lib/prisma";
 
-const KEYS = ["tahun", "semester", "prodi", "level", "baris", "risiko", "review", "durasi"] as const;
+const KEYS = ["tahun", "semester", "prodi", "risiko", "review", "durasi"] as const;
 const fmt = (value: number | null | undefined, digits = 1) =>
   value === null || value === undefined ? "—" : value.toLocaleString("id-ID", { maximumFractionDigits: digits });
 const DURASI_LEGEND = {
@@ -64,7 +64,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/koordi
   await requireRole("KOORDINATOR");
   const params = await searchParams;
   const f = parseFilter(params);
-  const baris = params.baris === "periode" ? "periode" : "prodi";
+  const baris = "periode";
   const drill = parseDrill(params);
 
   const items = await prisma.tugasAkhir.findMany({
@@ -112,8 +112,6 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/koordi
           <label>Tahun akademik<select name="tahun" defaultValue={f.tahun ?? ""}><option value="">Semua</option>{warehouse.options.tahun.map((t) => <option key={t} value={t}>{t}/{t + 1}</option>)}</select></label>
           <label>Semester<select name="semester" defaultValue={f.semester ?? ""}><option value="">Semua</option><option value="1">Ganjil</option><option value="2">Genap</option></select></label>
           <label>Prodi<select name="prodi" defaultValue={f.prodi ?? ""}><option value="">Semua</option>{warehouse.options.prodi.map((p) => <option key={p} value={p}>{p}</option>)}</select></label>
-          <label>Tampilkan per<select name="level" defaultValue={f.level}><option value="semester">Semester</option><option value="tahun">Tahun akademik</option></select></label>
-          <label>Baris tabel<select name="baris" defaultValue={baris}><option value="prodi">Program studi</option><option value="periode">Periode</option></select></label>
           <label>Risiko<select name="risiko" defaultValue={f.risiko ?? ""}><option value="">Semua</option>{RISIKO.map((v) => <option key={v} value={v}>{kategoriLabel(v)}</option>)}</select></label>
           <label>Status bimbingan<select name="review" defaultValue={f.review ?? ""}><option value="">Semua</option>{STATUS_REVIEW.map((v) => <option key={v} value={v}>{kategoriLabel(v)}</option>)}</select></label>
           <label>Lama pengerjaan<select name="durasi" defaultValue={f.durasi ?? ""}><option value="">Semua</option>{DURASI.map((v) => <option key={v} value={v}>{kategoriLabel(v)}</option>)}</select></label>

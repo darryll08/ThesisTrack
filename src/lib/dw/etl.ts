@@ -291,7 +291,8 @@ async function qualityChecks(
   return checks;
 }
 
-export async function runEtl({ oltp, dw, trigger, now = new Date() }: { oltp: PrismaClient; dw: PrismaClient; trigger: Trigger; now?: Date }) {
+/** timeoutMs: batas transaksi load. Cron Vercel (region sin1, dekat Neon) cukup singkat; jalan manual dari jauh perlu lebih lama. */
+export async function runEtl({ oltp, dw, trigger, now = new Date(), timeoutMs = 55_000 }: { oltp: PrismaClient; dw: PrismaClient; trigger: Trigger; now?: Date; timeoutMs?: number }) {
   const [log] = await dw.$queryRaw<{ run_id: number }[]>`INSERT INTO public.etl_run_log (trigger) VALUES (${trigger}) RETURNING run_id`;
   try {
     const items = await extract(oltp);
@@ -333,7 +334,7 @@ export async function runEtl({ oltp, dw, trigger, now = new Date() }: { oltp: Pr
         }
       }
       return { rows, checks };
-    }, { timeout: 120_000, maxWait: 20_000 });
+    }, { timeout: timeoutMs, maxWait: 20_000 });
 
     await dw.$executeRaw`UPDATE public.etl_run_log SET status = 'SUCCESS', finished_at = now(),
       rows_loaded = ${JSON.stringify(result.rows)}::jsonb, rejected = ${JSON.stringify(rejects)}::jsonb,

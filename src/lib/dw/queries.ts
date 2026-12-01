@@ -30,7 +30,7 @@ export function parseFilter(params: Params): Filter {
     tahun: Number.isInteger(tahun) && tahun >= 2024 && tahun <= 2030 ? tahun : null,
     semester: semester === 1 || semester === 2 ? semester : null,
     prodi: prodi && /^[A-Za-z0-9_-]{1,20}$/.test(prodi) ? prodi : null,
-    level: one(params.level) === "tahun" ? "tahun" : "semester",
+    level: "semester",
     risiko: pick(one(params.risiko), RISIKO),
     review: pick(one(params.review), STATUS_REVIEW),
     durasi: pick(one(params.durasi), DURASI),

@@ -8,7 +8,7 @@ const oltp = new PrismaClient();
 const dw = new PrismaClient({ datasourceUrl: url });
 
 try {
-  const result = await runEtl({ oltp, dw, trigger: process.argv.includes("--backfill") ? "BACKFILL" : "MANUAL" });
+  const result = await runEtl({ oltp, dw, trigger: process.argv.includes("--backfill") ? "BACKFILL" : "MANUAL", timeoutMs: 15 * 60_000 });
   console.log(`ETL run #${result.runId} ${result.status}`, result.rows);
   for (const check of result.checks) console.log(`${check.lulus ? "OK  " : "GAGAL"} ${check.nama}: ${check.nilai}`);
   if (result.rejected.length) console.log("Ditolak staging:", result.rejected);
