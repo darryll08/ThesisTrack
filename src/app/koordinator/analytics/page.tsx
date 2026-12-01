@@ -98,7 +98,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/koordi
 
     {warehouse.state === "ready" ? <>
       <section className="olap-panel">
-        <div className="section-title"><p className="eyebrow">DATA PER PERIODE</p><h2>Perbandingan per Periode dan Prodi</h2></div>
+        <div className="section-title"><h2>Filter</h2></div>
         <p className="text-sm text-slate-600">
           {warehouse.options.refresh
             ? <>Data per {formatJakartaDateTime(warehouse.options.refresh.finished_at)}</>
