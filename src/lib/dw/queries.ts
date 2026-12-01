@@ -82,11 +82,10 @@ export async function progres(dw: PrismaClient, f: Filter) {
     dw.$queryRaw<PivotRow[]>`SELECT ${per.select}, p.kode_prodi AS prodi, r.kategori_risiko AS kategori, count(*)::int AS n
       ${base} ${where(f, [Prisma.sql`r.kategori_risiko IN (${Prisma.join(kategori)})`])}
       GROUP BY ${per.group}, p.kode_prodi, r.kategori_risiko ORDER BY 1`,
-    dw.$queryRaw<{ per_key: number; per_label: string; aktif: number; tinggi: number; rata_progres: number | null; tanpa_roadmap: number; backfill: number }[]>`
+    dw.$queryRaw<{ per_key: number; per_label: string; aktif: number; tinggi: number; rata_progres: number | null; tanpa_roadmap: number }[]>`
       SELECT ${per.select}, sum(f.flag_ta_aktif)::int AS aktif, sum(f.flag_risiko_tinggi)::int AS tinggi,
         (avg(f.persen_progres) FILTER (WHERE f.flag_ta_aktif = 1))::float8 AS rata_progres,
-        count(*) FILTER (WHERE f.flag_memiliki_roadmap = 0)::int AS tanpa_roadmap,
-        count(*) FILTER (WHERE f.is_backfill)::int AS backfill
+        count(*) FILTER (WHERE f.flag_memiliki_roadmap = 0)::int AS tanpa_roadmap
       ${base} ${where(f)} GROUP BY ${per.group} ORDER BY 1`,
   ]);
   return { pivot, kategori, ringkas };
