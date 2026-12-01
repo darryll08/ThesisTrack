@@ -73,6 +73,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/koordi
   });
   const selesai = items.filter((item) => item.status === TugasAkhirStatus.COMPLETED).length;
   const aktif = items.length - selesai;
+  const persenSelesai = items.length ? (selesai / items.length) * 100 : 0;
   const warehouse = await loadWarehouse(f, drill);
   const drillHref = (dd: string) => (perKey: number, prodi: string, kategori: string) =>
     `${hrefWith(params, { dd, dper: perKey, dprodi: prodi, dkat: kategori })}#${dd}`;
@@ -81,11 +82,25 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/koordi
 
   return <main className="mx-auto min-h-screen max-w-7xl space-y-6 p-6 sm:p-10">
     <PageHeader eyebrow="KOORDINATOR" title="Analisis Tugas Akhir" />
-    <section className="ta-count" aria-label="Jumlah tugas akhir">
-      <p><strong>{items.length}</strong> tugas akhir</p>
-      <div className="ta-split" aria-hidden="true">{aktif ? <span className="is-aktif" style={{ flexGrow: aktif }} /> : null}{selesai ? <span className="is-selesai" style={{ flexGrow: selesai }} /> : null}</div>
-      <p className="ta-legend"><span><i className="is-aktif" />Sedang dikerjakan <b>{aktif}</b></span><span><i className="is-selesai" />Selesai <b>{selesai}</b>{items.length ? ` (${fmt((selesai / items.length) * 100)}%)` : ""}</span></p>
-    </section>
+    <div className="ta-summary">
+      <section className="ta-card" aria-label="Jumlah tugas akhir">
+        <p className="ta-card-title">Tugas akhir</p>
+        <p className="ta-card-number">{items.length}</p>
+        <div className="ta-split" aria-hidden="true">{aktif ? <span className="is-aktif" style={{ flexGrow: aktif }} /> : null}{selesai ? <span className="is-selesai" style={{ flexGrow: selesai }} /> : null}</div>
+        <p className="ta-legend"><span><i className="is-aktif" />Sedang dikerjakan <b>{aktif}</b></span><span><i className="is-selesai" />Selesai <b>{selesai}</b></span></p>
+      </section>
+      <section className="ta-card ta-card-donut" aria-label="Mahasiswa selesai">
+        <svg viewBox="0 0 42 42" className="ta-donut" aria-hidden="true">
+          <circle cx="21" cy="21" r="15.915" className="ta-donut-track" />
+          <circle cx="21" cy="21" r="15.915" className="ta-donut-value" strokeDasharray={`${persenSelesai} ${100 - persenSelesai}`} strokeDashoffset="25" />
+        </svg>
+        <div>
+          <p className="ta-card-title">Mahasiswa selesai</p>
+          <p className="ta-card-number">{fmt(persenSelesai)}%</p>
+          <p className="ta-card-detail">{selesai} dari {items.length} mahasiswa</p>
+        </div>
+      </section>
+    </div>
 
     {warehouse.state === "unconfigured" ? <p role="status" className="rounded bg-amber-50 p-4 text-sm text-amber-900">Data riwayat belum tersedia.</p> : null}
     {warehouse.state === "error" ? <p role="alert" className="rounded bg-red-50 p-4 text-sm text-red-800">Data riwayat gagal dimuat.</p> : null}

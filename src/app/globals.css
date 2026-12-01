@@ -366,9 +366,6 @@ a[aria-current] .nav-icon { border-color: #ffffff40; background: #ffffff12; colo
 .olap-axis { margin-top: 2px; }
 .olap-axis-track { position: relative; height: 16px; border-top: 1px solid #c9d0d3; }
 .olap-axis-track span { position: absolute; top: 3px; transform: translateX(-50%); color: #6b777e; font-size: 11px; font-variant-numeric: tabular-nums; }
-.ta-count { display: grid; gap: 8px; max-width: 420px; }
-.ta-count > p:first-child { color: #51616a; font-size: 13px; }
-.ta-count > p:first-child strong { color: #163c54; font-size: 22px; margin-right: 4px; }
 .ta-split { display: flex; height: 8px; overflow: hidden; border-radius: 4px; background: #e4e8e6; }
 .ta-split .is-aktif, .ta-legend .is-aktif { background: hsl(43 85% 55% / .75); }
 .ta-split .is-selesai, .ta-legend .is-selesai { background: hsl(142 40% 52% / .75); }
@@ -378,3 +375,14 @@ a[aria-current] .nav-icon { border-color: #ffffff40; background: #ffffff12; colo
 .olap-drill { display: grid; gap: 10px; padding: 16px; border-left: 4px solid var(--role-accent); background: #f6f7f5; }
 .olap-drill h3 { font-size: 15px; font-weight: 700; }
 @media (max-width: 640px) { .olap-panel { padding: 18px; } .olap-bar-row { grid-template-columns: 96px 1fr; font-size: 11px; } }
+.ta-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 16px; }
+.ta-card { display: grid; align-content: start; gap: 10px; padding: 22px 24px; border: 1px solid #d9dfdd; background: #fff; }
+.ta-card-title { color: #61717a; font-size: 11px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; }
+.ta-card-number { color: #0a3551; font-family: Georgia, serif; font-size: 40px; line-height: 1; }
+.ta-card-detail { color: #51616a; font-size: 12px; }
+.ta-card-donut { grid-template-columns: 96px 1fr; align-items: center; gap: 20px; }
+.ta-donut { width: 96px; height: 96px; }
+.ta-donut circle { fill: none; stroke-width: 6; }
+.ta-donut-track { stroke: #e4e8e6; }
+.ta-donut-value { stroke: hsl(142 40% 52% / .75); }
+
