@@ -84,7 +84,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/koordi
   const perLabel = f.level === "tahun" ? "Tahun" : "Kuartal";
 
   return <main className="mx-auto min-h-screen max-w-7xl space-y-6 p-6 sm:p-10">
-    <PageHeader eyebrow="OPERASIONAL AKADEMIK" title="Analytics Tugas Akhir" />
+    <PageHeader eyebrow="KOORDINATOR" title="Analisis Tugas Akhir" />
     <section className="ta-count" aria-label="Jumlah tugas akhir">
       <p><strong>{analytics.population}</strong> tugas akhir</p>
       <div className="ta-split" aria-hidden="true">{aktif ? <span className="is-aktif" style={{ flexGrow: aktif }} /> : null}{selesai ? <span className="is-selesai" style={{ flexGrow: selesai }} /> : null}</div>
@@ -92,7 +92,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/koordi
     </section>
     <section className="analytics-metrics">
       <article><p>Rata-rata Progress Roadmap</p><strong>{analytics.averageRoadmapCompletion === null ? "N/A" : analytics.averageRoadmapCompletion.toFixed(1)}{analytics.averageRoadmapCompletion === null ? null : <span>%</span>}</strong><div className="metric-meter" aria-hidden="true"><span style={{ width: `${analytics.averageRoadmapCompletion ?? 0}%` }} /></div><small className="metric-detail">{itemSelesai} dari {itemRoadmap.length} item roadmap selesai</small></article>
-      <article><p>Mahasiswa Selesai</p><strong>{analytics.completedPercentage.toFixed(1)}<span>%</span></strong><div className="metric-meter" aria-hidden="true"><span style={{ width: `${analytics.completedPercentage}%` }} /></div><small className="metric-detail">{selesai} dari {analytics.population} TA</small></article>
+      <article><p>Mahasiswa Selesai</p><strong>{analytics.completedPercentage.toFixed(1)}<span>%</span></strong><div className="metric-meter" aria-hidden="true"><span style={{ width: `${analytics.completedPercentage}%` }} /></div><small className="metric-detail">{selesai} dari {analytics.population} mahasiswa</small></article>
     </section>
 
     {warehouse.state === "unconfigured" ? <p role="status" className="rounded bg-amber-50 p-4 text-sm text-amber-900">Data riwayat belum tersedia.</p> : null}

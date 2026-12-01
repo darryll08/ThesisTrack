@@ -22,7 +22,7 @@ export default async function KoordinatorTugasAkhirPage() {
 
   return (
     <main className="mx-auto min-h-screen max-w-7xl space-y-6 p-6 sm:p-10">
-      <PageHeader eyebrow="OPERASIONAL AKADEMIK" title="Workflow Tugas Akhir" />
+      <PageHeader eyebrow="KOORDINATOR" title="Workflow Tugas Akhir" />
       <section className="overflow-x-auto rounded-lg border border-slate-200 bg-white p-5">
         <table className="w-full min-w-[950px] text-left text-sm">
           <thead><tr className="border-b"><th className="p-2">Mahasiswa</th><th className="p-2">Prodi</th><th className="p-2">Status TA</th><th className="p-2">Pengajuan terbaru</th><th className="p-2">Status pengajuan</th><th className="p-2">Pembimbing 1</th><th className="p-2">Pembimbing 2</th><th className="p-2">Aksi</th></tr></thead>
