@@ -92,40 +92,35 @@ function skala(maxValue: number) {
   return { max, step, ticks: Array.from({ length: max / step + 1 }, (_, i) => i * step) };
 }
 
-/** Grafik batang bertumpuk per periode: sumbu angka, total di ujung, dan jumlah per warna saat hover. */
-export function OlapBars({ rows, kategori, title }: { rows: PivotRow[]; kategori: string[]; title: string }) {
+/** Grafik batang vertikal dikelompokkan per periode: satu batang per kategori, angka di atas batang, rincian saat hover. */
+export function OlapColumns({ rows, kategori, title, labels }: { rows: PivotRow[]; kategori: string[]; title: string; labels?: Record<string, string> }) {
   const periods = [...new Map(rows.map((r) => [r.per_key, r.per_label])).entries()].sort((a, b) => a[0] - b[0]);
   if (!periods.length) return null;
-  const sums = periods.map(([key, label]) => {
-    const parts = kategori.map((k) => rows.filter((r) => r.per_key === key && r.kategori === k).reduce((s, r) => s + r.n, 0));
-    return { label, parts, total: parts.reduce((a, b) => a + b, 0) };
-  });
-  const { max, step, ticks } = skala(Math.max(1, ...sums.map((s) => s.total)));
-  const grid = { backgroundSize: `${(step / max) * 100}% 100%` };
+  const nama = (k: string) => labels?.[k] ?? kategoriLabel(k);
+  const groups = periods.map(([key, label]) => ({
+    label,
+    values: kategori.map((k) => rows.filter((r) => r.per_key === key && r.kategori === k).reduce((s, r) => s + r.n, 0)),
+  }));
+  const { max, step, ticks } = skala(Math.max(1, ...groups.flatMap((g) => g.values)));
   return (
-    <figure className="olap-bars" aria-label={title}>
-      <figcaption>
-        {kategori.map((k) => <span key={k}><i style={{ background: warna(k, 0.75) }} />{kategoriLabel(k)}</span>)}
-      </figcaption>
-      {sums.map((s) => (
-        <div key={s.label} className="olap-bar-row">
-          <span>{s.label}</span>
-          <div className="olap-bar-track" style={grid}>
-            <div className="olap-bar" style={{ width: `${(s.total / max) * 100}%` }}>
-              {s.parts.map((n, i) => n ? (
-                <span key={kategori[i]} className="olap-seg" tabIndex={0} aria-label={`${s.label}, ${kategoriLabel(kategori[i])}: ${n}`} style={{ flexGrow: n, background: warna(kategori[i], 0.75) }}>
-                  <span className="olap-tip" role="tooltip"><i style={{ background: warna(kategori[i], 0.75) }} />{kategoriLabel(kategori[i])}<b>{n}</b></span>
+    <figure className="olap-cols" aria-label={title}>
+      <figcaption>{kategori.map((k) => <span key={k}><i style={{ background: warna(k, 0.75) }} />{nama(k)}</span>)}</figcaption>
+      <div className="olap-cols-plot">
+        <div className="olap-cols-y" aria-hidden="true">{ticks.map((t) => <span key={t} style={{ bottom: `${(t / max) * 100}%` }}>{t}</span>)}</div>
+        <div className="olap-cols-area" style={{ backgroundSize: `100% ${(step / max) * 100}%` }}>
+          {groups.map((g) => (
+            <div key={g.label} className="olap-cols-group">
+              {g.values.map((n, i) => (
+                <span key={kategori[i]} className="olap-col" tabIndex={n ? 0 : -1} aria-label={`${g.label}, ${nama(kategori[i])}: ${n}`}
+                  style={{ height: `${(n / max) * 100}%`, background: warna(kategori[i], 0.75) }}>
+                  {n ? <b className="olap-col-value">{n}</b> : null}
+                  {n ? <span className="olap-tip" role="tooltip"><i style={{ background: warna(kategori[i], 0.75) }} />{nama(kategori[i])}<b>{n}</b></span> : null}
                 </span>
-              ) : null)}
+              ))}
+              <span className="olap-cols-label">{g.label}</span>
             </div>
-          </div>
-          <strong className="olap-bar-total">{s.total}</strong>
+          ))}
         </div>
-      ))}
-      <div className="olap-bar-row olap-axis" aria-hidden="true">
-        <span />
-        <div className="olap-axis-track">{ticks.map((t) => <span key={t} style={{ left: `${(t / max) * 100}%` }}>{t}</span>)}</div>
-        <span />
       </div>
     </figure>
   );
