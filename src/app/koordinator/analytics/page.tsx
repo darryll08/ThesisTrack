@@ -9,7 +9,6 @@ import {
   DURASI, RISIKO, STATUS_REVIEW, bimbingan, bimbinganDetail, filterOptions, parseFilter, penyelesaian,
   penyelesaianDetail, progres, progresDetail, type Filter,
 } from "@/lib/dw/queries";
-import { calculateAnalytics } from "@/lib/phase5";
 import { prisma } from "@/lib/prisma";
 
 const KEYS = ["tahun", "semester", "prodi", "level", "baris", "risiko", "review", "durasi"] as const;
@@ -70,13 +69,10 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/koordi
 
   const items = await prisma.tugasAkhir.findMany({
     where: { status: { in: [TugasAkhirStatus.ACTIVE, TugasAkhirStatus.COMPLETED] } },
-    include: { milestones: true },
+    select: { status: true },
   });
-  const analytics = calculateAnalytics(items);
   const selesai = items.filter((item) => item.status === TugasAkhirStatus.COMPLETED).length;
   const aktif = items.length - selesai;
-  const itemRoadmap = items.flatMap((item) => item.milestones);
-  const itemSelesai = itemRoadmap.filter((m) => m.status === "SELESAI").length;
   const warehouse = await loadWarehouse(f, drill);
   const drillHref = (dd: string) => (perKey: number, prodi: string, kategori: string) =>
     `${hrefWith(params, { dd, dper: perKey, dprodi: prodi, dkat: kategori })}#${dd}`;
@@ -86,13 +82,9 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/koordi
   return <main className="mx-auto min-h-screen max-w-7xl space-y-6 p-6 sm:p-10">
     <PageHeader eyebrow="KOORDINATOR" title="Analisis Tugas Akhir" />
     <section className="ta-count" aria-label="Jumlah tugas akhir">
-      <p><strong>{analytics.population}</strong> tugas akhir</p>
+      <p><strong>{items.length}</strong> tugas akhir</p>
       <div className="ta-split" aria-hidden="true">{aktif ? <span className="is-aktif" style={{ flexGrow: aktif }} /> : null}{selesai ? <span className="is-selesai" style={{ flexGrow: selesai }} /> : null}</div>
-      <p className="ta-legend"><span><i className="is-aktif" />Sedang dikerjakan <b>{aktif}</b></span><span><i className="is-selesai" />Selesai <b>{selesai}</b></span></p>
-    </section>
-    <section className="analytics-metrics">
-      <article><p>Rata-rata Progress Roadmap</p><strong>{analytics.averageRoadmapCompletion === null ? "N/A" : analytics.averageRoadmapCompletion.toFixed(1)}{analytics.averageRoadmapCompletion === null ? null : <span>%</span>}</strong><div className="metric-meter" aria-hidden="true"><span style={{ width: `${analytics.averageRoadmapCompletion ?? 0}%` }} /></div><small className="metric-detail">{itemSelesai} dari {itemRoadmap.length} item roadmap selesai</small></article>
-      <article><p>Mahasiswa Selesai</p><strong>{analytics.completedPercentage.toFixed(1)}<span>%</span></strong><div className="metric-meter" aria-hidden="true"><span style={{ width: `${analytics.completedPercentage}%` }} /></div><small className="metric-detail">{selesai} dari {analytics.population} mahasiswa</small></article>
+      <p className="ta-legend"><span><i className="is-aktif" />Sedang dikerjakan <b>{aktif}</b></span><span><i className="is-selesai" />Selesai <b>{selesai}</b>{items.length ? ` (${fmt((selesai / items.length) * 100)}%)` : ""}</span></p>
     </section>
 
     {warehouse.state === "unconfigured" ? <p role="status" className="rounded bg-amber-50 p-4 text-sm text-amber-900">Data riwayat belum tersedia.</p> : null}

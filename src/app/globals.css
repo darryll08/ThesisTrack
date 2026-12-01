@@ -217,16 +217,6 @@ a[aria-current] .nav-icon { border-color: #ffffff40; background: #ffffff12; colo
 .app-content section .schedule-entry { position: relative; padding: 26px 76px 26px 24px; border: 1px solid #dde1df; border-left: 4px solid var(--role-accent); background: #fff; }
 .schedule-entry::before { content: "TA"; position: absolute; right: 22px; top: 24px; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: #eaf0f3; color: #0a527e; font-size: 10px; font-weight: 800; letter-spacing: 1px; }
 .schedule-entry .schedule-date { color: var(--role-accent); font-family: Georgia, serif; }
-.analytics-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid #d9dfdd; background: #fff; }
-.analytics-metrics article { position: relative; min-height: 210px; padding: 32px; overflow: hidden; }
-.analytics-metrics article + article { border-left: 1px solid #d9dfdd; }
-.analytics-metrics article::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 5px; background: var(--role-accent); }
-.analytics-metrics p { color: #61717a; font-size: 11px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; }
-.analytics-metrics strong { display: block; margin: 24px 0 28px; color: #0a3551; font-family: Georgia, serif; font-size: clamp(48px, 7vw, 82px); font-weight: 400; line-height: .8; letter-spacing: -4px; }
-.analytics-metrics strong span { margin-left: 6px; font-family: "Segoe UI", Arial, sans-serif; font-size: 20px; letter-spacing: 0; }
-.metric-meter { height: 5px; overflow: hidden; background: #e4e8e6; }
-.metric-meter span { display: block; height: 100%; transform-origin: left; background: var(--role-accent); animation: meter-enter 750ms ease-out both; }
-.analytics-metrics article:nth-child(2) .metric-meter span { background: #b18d09; }
 .section-title { margin-bottom: 26px; }
 .section-title h2 { font-family: Georgia, serif; font-size: 25px; font-weight: 400; }
 
@@ -265,7 +255,6 @@ a[aria-current] .nav-icon { border-color: #ffffff40; background: #ffffff12; colo
 @keyframes node-enter { from { opacity: 0; transform: scale(.75); } to { opacity: 1; transform: scale(1); } }
 @keyframes track-reveal { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes campus-slide { 0%, 19% { opacity: 0; transform: scale(1.03); } 3%, 16% { opacity: 1; transform: scale(1.09); } 22%, 100% { opacity: 0; transform: scale(1.1); } }
-@keyframes meter-enter { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
 .roadmap-editor { padding: 24px; border: 1px solid #d9dfdd; border-left: 4px solid #073763; background: #fff; }
 .roadmap-editor .section-title > p:last-child { margin-top: 6px; color: #667278; font-size: 12px; }
@@ -324,10 +313,6 @@ a[aria-current] .nav-icon { border-color: #ffffff40; background: #ffffff12; colo
   .auth-form-side h1 { font-size: 30px; }
   .app-content section .schedule-entry { padding: 22px 64px 22px 18px; }
   .schedule-entry::before { right: 14px; top: 20px; width: 36px; height: 36px; }
-  .analytics-metrics { grid-template-columns: 1fr; }
-  .analytics-metrics article { min-height: 175px; padding: 26px; }
-  .analytics-metrics article + article { border-left: 0; border-top: 1px solid #d9dfdd; }
-  .analytics-metrics strong { margin-block: 20px 24px; font-size: 56px; }
   .roadmap-editor { padding: 18px 14px; }
   .roadmap-item { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
   .roadmap-actions { grid-column: 2; }
@@ -393,4 +378,3 @@ a[aria-current] .nav-icon { border-color: #ffffff40; background: #ffffff12; colo
 .olap-drill { display: grid; gap: 10px; padding: 16px; border-left: 4px solid var(--role-accent); background: #f6f7f5; }
 .olap-drill h3 { font-size: 15px; font-weight: 700; }
 @media (max-width: 640px) { .olap-panel { padding: 18px; } .olap-bar-row { grid-template-columns: 96px 1fr; font-size: 11px; } }
-.analytics-metrics .metric-detail { display: block; margin-top: 10px; color: #61717a; font-size: 12px; }
