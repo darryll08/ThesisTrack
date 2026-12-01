@@ -378,7 +378,7 @@ a[aria-current] .nav-icon { border-color: #ffffff40; background: #ffffff12; colo
 .ta-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 16px; }
 .ta-card { display: grid; align-content: start; gap: 10px; padding: 22px 24px; border: 1px solid #d9dfdd; background: #fff; }
 .ta-card-title { color: #61717a; font-size: 11px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; }
-.ta-card-number { color: #0a3551; font-family: Georgia, serif; font-size: 40px; line-height: 1; }
+.ta-card-number { color: #0a3551; font-size: 38px; font-weight: 600; line-height: 1; letter-spacing: -1px; font-variant-numeric: lining-nums tabular-nums; }
 .ta-card-detail { color: #51616a; font-size: 12px; }
 .ta-card-donut { grid-template-columns: 96px 1fr; align-items: center; gap: 20px; }
 .ta-donut { width: 96px; height: 96px; }
