@@ -5,23 +5,28 @@ import { deriveRisk } from "../phase5.ts";
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const HARI_PER_BULAN = 365.25 / 12; // 30,44 (Laporan 4.3b)
 
-/** kuartal_key format TTTTK berdasarkan tanggal kalender Jakarta, misalnya 20261. */
-export function kuartalKey(instant: Date) {
+/**
+ * semester_key format TTTTS (kalender Jakarta): TTTT = tahun awal tahun akademik,
+ * S = 1 Ganjil (Agustus-Januari) atau 2 Genap (Februari-Juli). Contoh: 15 Sep 2025 -> 20251, 10 Mar 2026 -> 20252.
+ */
+export function semesterKey(instant: Date) {
   const date = jakartaCalendarDate(instant);
-  return date.getUTCFullYear() * 10 + Math.floor(date.getUTCMonth() / 3) + 1;
+  const tahun = date.getUTCFullYear();
+  const bulan = date.getUTCMonth() + 1;
+  if (bulan >= 8) return tahun * 10 + 1;
+  if (bulan === 1) return (tahun - 1) * 10 + 1;
+  return (tahun - 1) * 10 + 2;
 }
 
-/** Tanggal terakhir kuartal (UTC midnight, kalender Jakarta). */
-export function akhirKuartal(key: number) {
+/** Tanggal terakhir semester (UTC midnight): Ganjil 31 Januari, Genap 31 Juli tahun berikutnya. */
+export function akhirSemester(key: number) {
   const tahun = Math.floor(key / 10);
-  const kuartal = key % 10;
-  return new Date(Date.UTC(tahun, kuartal * 3, 0));
+  return key % 10 === 1 ? new Date(Date.UTC(tahun + 1, 1, 0)) : new Date(Date.UTC(tahun + 1, 7, 0));
 }
 
-export function kuartalSebelumnya(key: number) {
+export function semesterSebelumnya(key: number) {
   const tahun = Math.floor(key / 10);
-  const kuartal = key % 10;
-  return kuartal === 1 ? (tahun - 1) * 10 + 4 : key - 1;
+  return key % 10 === 1 ? (tahun - 1) * 10 + 2 : tahun * 10 + 1;
 }
 
 /** Laporan 2.3c: risiko hanya untuk ACTIVE; status lain dipetakan ke TIDAK_BERLAKU. */
@@ -68,7 +73,7 @@ export function kategoriDurasi(bulan: number) {
 
 /**
  * Status tugas akhir pada tanggal asOf, direkonstruksi dari tanggal OLTP.
- * Default tim #1: DW1 memuat DRAFT/ACTIVE, dan COMPLETED hanya di kuartal selesainya; CANCELLED dikecualikan.
+ * Default tim #1: DW1 memuat DRAFT/ACTIVE, dan COMPLETED hanya di semester selesainya; CANCELLED dikecualikan.
  */
 export function statusPadaTanggal(
   ta: { status: TugasAkhirStatus; createdAt: Date; tanggalMulai: Date | null; tanggalSelesai: Date | null },

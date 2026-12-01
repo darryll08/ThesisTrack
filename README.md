@@ -69,14 +69,15 @@ Rule lintas-record berikut ditegakkan melalui validasi service dan server transa
 
 Tiga data mart snowflake (`dw_progres`, `dw_bimbingan`, `dw_penyelesaian`) disimpan di database terpisah `thesistrack_dw`.
 Setiap tabel fakta terhubung ke tepat tiga dimensi, sesuai Gambar 1-3 laporan.
+Dimensi waktu per semester: `semester_key` = TTTTS (S 1 = Ganjil Agu-Jan, 2 = Genap Feb-Jul), misalnya 20251 = Ganjil 2025/2026.
 
 | Bagian | File |
 |---|---|
 | DDL, constraint, isi statis dimensi | `dw/ddl.sql`, dijalankan `npm run dw:init` |
 | Role database (`dw_etl`, `dw_reader`) | `dw/roles.sql`, jalankan sekali di Neon |
-| Transform (kuartal, risiko, durasi, jam respons) | `src/lib/dw/transform.ts` + `npm run test:dw` |
+| Transform (semester, risiko, durasi, jam respons) | `src/lib/dw/transform.ts` + `npm run test:dw` |
 | ETL: extract, staging, transform, load, SCD, quality check | `src/lib/dw/etl.ts` |
-| ETL manual / backfill kuartal lalu | `npm run etl` / `npm run etl -- --backfill` |
+| ETL manual / backfill semester lalu | `npm run etl` / `npm run etl -- --backfill` |
 | ETL terjadwal harian 01.00 WIB | `vercel.json` -> `/api/cron/etl` (butuh `CRON_SECRET`) |
 | Dashboard OLAP koordinator | `/koordinator/analytics` |
 | Log refresh dan hasil quality check | tabel `public.etl_run_log` |
@@ -92,8 +93,8 @@ npm run etl -- --backfill
 ```
 
 Keputusan desain yang tidak dirinci laporan:
-- DW1 memuat TA DRAFT/ACTIVE, ditambah COMPLETED hanya di kuartal selesainya; CANCELLED tidak dimuat.
+- DW1 memuat TA DRAFT/ACTIVE, ditambah COMPLETED hanya di semester selesainya; CANCELLED tidak dimuat.
 - SCD Tipe 2 `dim_mahasiswa` dipicu perubahan NIM; perubahan nama memakai Tipe 1.
 - TA dengan durasi > 12 bulan masuk kategori `PERLU_VERIFIKASI`.
-- Kuartal sebelum ETL pertama bisa diisi backfill perkiraan (`is_backfill = true`), karena histori tidak bisa direkonstruksi persis.
+- Semester sebelum ETL pertama bisa diisi backfill perkiraan (`is_backfill = true`), karena histori tidak bisa direkonstruksi persis.
 

@@ -1,15 +1,18 @@
 import assert from "node:assert/strict";
-import { akhirKuartal, durasiBulan, durasiHari, jamRespons, kategoriDurasi, kategoriRisiko, kuartalKey, kuartalSebelumnya, statusPadaTanggal } from "./transform.ts";
+import { akhirSemester, durasiBulan, durasiHari, jamRespons, kategoriDurasi, kategoriRisiko, semesterKey, semesterSebelumnya, statusPadaTanggal } from "./transform.ts";
 
 const d = (value: string) => new Date(value);
 
-// kuartal_key mengikuti kalender Jakarta (UTC+7).
-assert.equal(kuartalKey(d("2026-03-31T16:59:59Z")), 20261);
-assert.equal(kuartalKey(d("2026-03-31T17:00:00Z")), 20262);
-assert.equal(kuartalKey(d("2026-12-31T00:00:00Z")), 20264);
-assert.equal(akhirKuartal(20261).toISOString().slice(0, 10), "2026-03-31");
-assert.equal(akhirKuartal(20264).toISOString().slice(0, 10), "2026-12-31");
-assert.equal(kuartalSebelumnya(20261), 20254);
+// semester_key mengikuti kalender Jakarta (UTC+7): Ganjil Agu-Jan, Genap Feb-Jul.
+assert.equal(semesterKey(d("2025-09-15T00:00:00Z")), 20251);
+assert.equal(semesterKey(d("2026-01-31T16:59:59Z")), 20251);
+assert.equal(semesterKey(d("2026-01-31T17:00:00Z")), 20252);
+assert.equal(semesterKey(d("2026-07-31T16:59:59Z")), 20252);
+assert.equal(semesterKey(d("2026-07-31T17:00:00Z")), 20261);
+assert.equal(akhirSemester(20251).toISOString().slice(0, 10), "2026-01-31");
+assert.equal(akhirSemester(20252).toISOString().slice(0, 10), "2026-07-31");
+assert.equal(semesterSebelumnya(20251), 20242);
+assert.equal(semesterSebelumnya(20252), 20251);
 
 // Batas kategori durasi 4/8/12 bulan (Laporan 4.3c).
 assert.equal(kategoriDurasi(0), "0-4 bulan");

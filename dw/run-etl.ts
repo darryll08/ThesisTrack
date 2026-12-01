@@ -1,4 +1,4 @@
-// ETL manual: npm run etl  |  isi perkiraan kuartal lalu: npm run etl -- --backfill
+// ETL manual: npm run etl  |  isi perkiraan semester lalu: npm run etl -- --backfill
 import { PrismaClient } from "@prisma/client";
 import { runEtl } from "../src/lib/dw/etl.ts";
 

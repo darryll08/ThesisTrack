@@ -3,15 +3,15 @@ import { jakartaCalendarDate } from "../jakarta-date.ts";
 import { deriveRoadmap, latestAcademicActivity } from "../phase5.ts";
 import {
   BATAS_RISIKO,
-  akhirKuartal,
+  akhirSemester,
   durasiBulan,
   durasiHari,
   hariTanpaAktivitas,
   jamRespons,
   kategoriDurasi,
   kategoriRisiko,
-  kuartalKey,
-  kuartalSebelumnya,
+  semesterKey,
+  semesterSebelumnya,
   statusPadaTanggal,
 } from "./transform.ts";
 
@@ -120,26 +120,26 @@ async function lookup(tx: Tx, query: Prisma.Sql) {
 
 async function frozenChecksum(tx: Tx, currentKey: number) {
   const [row] = await tx.$queryRaw<{ c: string | null }[]>`
-    SELECT md5(string_agg(f::text, '|' ORDER BY kuartal_key, tugas_akhir_id)) AS c
-    FROM dw_progres.fact_progres_kuartalan f WHERE kuartal_key < ${currentKey}`;
+    SELECT md5(string_agg(f::text, '|' ORDER BY semester_key, tugas_akhir_id)) AS c
+    FROM dw_progres.fact_progres_semester f WHERE semester_key < ${currentKey}`;
   return row.c ?? "kosong";
 }
 
-/** Snapshot DW1 untuk satu kuartal. Kuartal berjalan di-upsert; kuartal lalu hanya diisi jika belum ada (dibekukan). */
+/** Snapshot DW1 untuk satu semester. Semester berjalan di-upsert; semester lalu hanya diisi jika belum ada (dibekukan). */
 async function loadProgres(
   tx: Tx, dims: ReturnType<typeof dimensions>, statusKey: Map<string, number>, items: Ta[],
   key: number, asOf: Date, backfill: boolean, rejects: Reject[],
 ) {
   const tanggalSnapshot = jakartaCalendarDate(asOf);
-  // Kuartal berjalan dihitung ulang penuh agar TA yang keluar populasi (mis. CANCELLED) ikut terhapus.
-  if (!backfill) await tx.$executeRaw`DELETE FROM dw_progres.fact_progres_kuartalan WHERE kuartal_key = ${key}`;
+  // Semester berjalan dihitung ulang penuh agar TA yang keluar populasi (mis. CANCELLED) ikut terhapus.
+  if (!backfill) await tx.$executeRaw`DELETE FROM dw_progres.fact_progres_semester WHERE semester_key = ${key}`;
   let loaded = 0;
   for (const ta of items) {
     const status = statusPadaTanggal(ta, asOf);
     if (!status) continue;
-    if (status === "COMPLETED" && kuartalKey(ta.tanggalSelesai!) !== key) continue;
+    if (status === "COMPLETED" && semesterKey(ta.tanggalSelesai!) !== key) continue;
     if (!ta.mahasiswa.prodi) {
-      if (!backfill) rejects.push({ tabel: "fact_progres_kuartalan", id: ta.id, alasan: "mahasiswa tanpa prodi" });
+      if (!backfill) rejects.push({ tabel: "fact_progres_semester", id: ta.id, alasan: "mahasiswa tanpa prodi" });
       continue;
     }
     const milestones = ta.milestones
@@ -169,12 +169,12 @@ async function loadProgres(
     const values = Prisma.sql`(${key}, ${ta.id}::uuid, ${prodiKey}, ${risiko.risiko_key}, ${tanggalSnapshot}, ${roadmap.total},
       ${roadmap.completed}, ${Math.round((roadmap.percentage ?? 0) * 100) / 100}, ${hariTanpaAktivitas(activity, asOf)},
       ${status === "ACTIVE" ? 1 : 0}, ${kategori === "TINGGI" ? 1 : 0}, ${roadmap.total ? 1 : 0}, ${backfill})`;
-    const columns = Prisma.sql`(kuartal_key, tugas_akhir_id, prodi_key, risiko_key, tanggal_snapshot, jumlah_milestone,
+    const columns = Prisma.sql`(semester_key, tugas_akhir_id, prodi_key, risiko_key, tanggal_snapshot, jumlah_milestone,
       milestone_selesai, persen_progres, hari_tanpa_aktivitas, flag_ta_aktif, flag_risiko_tinggi, flag_memiliki_roadmap, is_backfill)`;
     loaded += backfill
-      ? await tx.$executeRaw`INSERT INTO dw_progres.fact_progres_kuartalan ${columns} VALUES ${values} ON CONFLICT DO NOTHING`
-      : await tx.$executeRaw`INSERT INTO dw_progres.fact_progres_kuartalan ${columns} VALUES ${values}
-          ON CONFLICT (kuartal_key, tugas_akhir_id) DO UPDATE SET prodi_key = EXCLUDED.prodi_key, risiko_key = EXCLUDED.risiko_key,
+      ? await tx.$executeRaw`INSERT INTO dw_progres.fact_progres_semester ${columns} VALUES ${values} ON CONFLICT DO NOTHING`
+      : await tx.$executeRaw`INSERT INTO dw_progres.fact_progres_semester ${columns} VALUES ${values}
+          ON CONFLICT (semester_key, tugas_akhir_id) DO UPDATE SET prodi_key = EXCLUDED.prodi_key, risiko_key = EXCLUDED.risiko_key,
           tanggal_snapshot = EXCLUDED.tanggal_snapshot, jumlah_milestone = EXCLUDED.jumlah_milestone,
           milestone_selesai = EXCLUDED.milestone_selesai, persen_progres = EXCLUDED.persen_progres,
           hari_tanpa_aktivitas = EXCLUDED.hari_tanpa_aktivitas, flag_ta_aktif = EXCLUDED.flag_ta_aktif,
@@ -192,8 +192,8 @@ async function loadBimbingan(tx: Tx, dims: ReturnType<typeof dimensions>, items:
       for (const b of assignment.bimbingan) {
         const reject = (alasan: string) => rejects.push({ tabel: "fact_bimbingan", id: b.id, alasan });
         if (!ta.mahasiswa.prodi) { reject("mahasiswa tanpa prodi"); continue; }
-        const key = kuartalKey(b.submittedAt);
-        if (!waktu.has(key)) { reject(`kuartal ${key} di luar dim_waktu`); continue; }
+        const key = semesterKey(b.submittedAt);
+        if (!waktu.has(key)) { reject(`semester ${key} di luar dim_waktu`); continue; }
         let jam: number | null;
         try { jam = jamRespons(b.submittedAt, b.reviewedAt); } catch { reject("jam respons negatif"); continue; }
         const mahasiswaKey = await dims.mahasiswa(S2, ta.mahasiswa);
@@ -208,11 +208,11 @@ async function loadBimbingan(tx: Tx, dims: ReturnType<typeof dimensions>, items:
         const reviewed = b.reviewedAt ? 1 : 0;
         ids.push(b.id);
         loaded += await tx.$executeRaw`
-          INSERT INTO dw_bimbingan.fact_bimbingan (bimbingan_id, kuartal_key, prodi_key, status_review_key,
+          INSERT INTO dw_bimbingan.fact_bimbingan (bimbingan_id, semester_key, prodi_key, status_review_key,
             jumlah_review_selesai, jumlah_tervalidasi, jumlah_perlu_revisi, jam_respons)
           VALUES (${b.id}::uuid, ${key}, ${prodiKey}, ${sr.status_review_key}, ${reviewed},
             ${b.status === "TERVALIDASI" ? 1 : 0}, ${b.status === "PERLU_REVISI" ? 1 : 0}, ${jam})
-          ON CONFLICT (bimbingan_id) DO UPDATE SET kuartal_key = EXCLUDED.kuartal_key, prodi_key = EXCLUDED.prodi_key,
+          ON CONFLICT (bimbingan_id) DO UPDATE SET semester_key = EXCLUDED.semester_key, prodi_key = EXCLUDED.prodi_key,
             status_review_key = EXCLUDED.status_review_key, jumlah_review_selesai = EXCLUDED.jumlah_review_selesai,
             jumlah_tervalidasi = EXCLUDED.jumlah_tervalidasi, jumlah_perlu_revisi = EXCLUDED.jumlah_perlu_revisi,
             jam_respons = EXCLUDED.jam_respons`;
@@ -235,8 +235,8 @@ async function loadPenyelesaian(
     if (!ta.tanggalMulai) { reject("tanggal mulai kosong"); continue; }
     const selesai = ta.status === "COMPLETED";
     if (selesai && (!ta.tanggalSelesai || ta.tanggalSelesai < ta.tanggalMulai)) { reject("tanggal selesai tidak valid"); continue; }
-    const key = selesai ? kuartalKey(ta.tanggalSelesai!) : 0;
-    if (!waktu.has(key)) { reject(`kuartal ${key} di luar dim_waktu`); continue; }
+    const key = selesai ? semesterKey(ta.tanggalSelesai!) : 0;
+    if (!waktu.has(key)) { reject(`semester ${key} di luar dim_waktu`); continue; }
     const hari = selesai ? durasiHari(ta.tanggalMulai, ta.tanggalSelesai!) : null;
     const bulan = hari === null ? null : durasiBulan(hari);
     const kategori = bulan === null ? "BELUM_SELESAI" : kategoriDurasi(bulan);
@@ -245,12 +245,12 @@ async function loadPenyelesaian(
     const mahasiswaKey = await dims.mahasiswa(S3, ta.mahasiswa);
     const prodiKey = await dims.prodi(S3, ta.mahasiswa.prodi, mahasiswaKey);
     loaded += await tx.$executeRaw`
-      INSERT INTO dw_penyelesaian.fact_penyelesaian (tugas_akhir_id, kuartal_key, prodi_key, kategori_key, tanggal_mulai,
+      INSERT INTO dw_penyelesaian.fact_penyelesaian (tugas_akhir_id, semester_key, prodi_key, kategori_key, tanggal_mulai,
         tanggal_selesai, jumlah_selesai, durasi_hari, durasi_bulan, jumlah_jadwal_seminar, jumlah_jadwal_sidang)
       VALUES (${ta.id}::uuid, ${key}, ${prodiKey}, ${kategoriKey.get(kategori)}, ${ta.tanggalMulai}, ${selesai ? ta.tanggalSelesai : null},
         ${selesai ? 1 : 0}, ${hari}, ${bulan}, ${counted.filter((u) => u.jenis === "SEMINAR_HASIL").length},
         ${counted.filter((u) => u.jenis === "SIDANG").length})
-      ON CONFLICT (tugas_akhir_id) DO UPDATE SET kuartal_key = EXCLUDED.kuartal_key, prodi_key = EXCLUDED.prodi_key,
+      ON CONFLICT (tugas_akhir_id) DO UPDATE SET semester_key = EXCLUDED.semester_key, prodi_key = EXCLUDED.prodi_key,
         kategori_key = EXCLUDED.kategori_key, tanggal_mulai = EXCLUDED.tanggal_mulai, tanggal_selesai = EXCLUDED.tanggal_selesai,
         jumlah_selesai = EXCLUDED.jumlah_selesai, durasi_hari = EXCLUDED.durasi_hari, durasi_bulan = EXCLUDED.durasi_bulan,
         jumlah_jadwal_seminar = EXCLUDED.jumlah_jadwal_seminar, jumlah_jadwal_sidang = EXCLUDED.jumlah_jadwal_sidang`;
@@ -268,19 +268,19 @@ async function qualityChecks(
   const equal = (nama: string, nilai: number, target: number) => checks.push({ nama, lulus: nilai === target, nilai: `${nilai}/${target}` });
   const zero = (nama: string, nilai: number) => checks.push({ nama, lulus: nilai === 0, nilai });
 
-  equal("DW1: 1 baris per TA pada kuartal berjalan", await one(Prisma.sql`SELECT count(*) AS v FROM dw_progres.fact_progres_kuartalan WHERE kuartal_key = ${currentKey}`), expected.progres);
+  equal("DW1: 1 baris per TA pada semester berjalan", await one(Prisma.sql`SELECT count(*) AS v FROM dw_progres.fact_progres_semester WHERE semester_key = ${currentKey}`), expected.progres);
   const frozenAfter = await frozenChecksum(tx, currentKey);
-  checks.push({ nama: "DW1: baris kuartal tertutup tidak berubah", lulus: frozenAfter === frozenBefore, nilai: frozenAfter === frozenBefore ? "sama" : "berubah" });
+  checks.push({ nama: "DW1: baris semester tertutup tidak berubah", lulus: frozenAfter === frozenBefore, nilai: frozenAfter === frozenBefore ? "sama" : "berubah" });
   zero("DW1: flag risiko tinggi sesuai kategori", await one(Prisma.sql`
-    SELECT count(*) AS v FROM dw_progres.fact_progres_kuartalan f JOIN dw_progres.dim_risiko r USING (risiko_key)
+    SELECT count(*) AS v FROM dw_progres.fact_progres_semester f JOIN dw_progres.dim_risiko r USING (risiko_key)
     WHERE (f.flag_risiko_tinggi = 1) <> (r.kategori_risiko = 'TINGGI')`));
   equal("DW2: 1 fakta per bimbingan (cocok OLTP)", await one(Prisma.sql`SELECT count(*) AS v FROM dw_bimbingan.fact_bimbingan`), expected.bimbingan);
   zero("DW2: MENUNGGU tidak punya jam respons", await one(Prisma.sql`
     SELECT count(*) AS v FROM dw_bimbingan.fact_bimbingan f JOIN dw_bimbingan.dim_status_review s USING (status_review_key)
     WHERE s.kode_status = 'MENUNGGU' AND f.jam_respons IS NOT NULL`));
   equal("DW3: 1 fakta per TA ACTIVE/COMPLETED (cocok OLTP)", await one(Prisma.sql`SELECT count(*) AS v FROM dw_penyelesaian.fact_penyelesaian`), expected.penyelesaian);
-  zero("DW3: ACTIVE tanpa durasi dan kuartal 0", await one(Prisma.sql`
-    SELECT count(*) AS v FROM dw_penyelesaian.fact_penyelesaian WHERE jumlah_selesai = 0 AND (durasi_hari IS NOT NULL OR kuartal_key <> 0)`));
+  zero("DW3: ACTIVE tanpa durasi dan semester 0", await one(Prisma.sql`
+    SELECT count(*) AS v FROM dw_penyelesaian.fact_penyelesaian WHERE jumlah_selesai = 0 AND (durasi_hari IS NOT NULL OR semester_key <> 0)`));
   zero("DW3: kategori durasi sesuai batas 4/8/12 bulan", await one(Prisma.sql`
     SELECT count(*) AS v FROM dw_penyelesaian.fact_penyelesaian f JOIN dw_penyelesaian.dim_kategori_durasi k USING (kategori_key)
     WHERE k.kategori_durasi <> CASE WHEN f.durasi_bulan IS NULL THEN 'BELUM_SELESAI' WHEN f.durasi_bulan < 4 THEN '0-4 bulan'
@@ -296,12 +296,12 @@ export async function runEtl({ oltp, dw, trigger, now = new Date() }: { oltp: Pr
   try {
     const items = await extract(oltp);
     const today = jakartaCalendarDate(now);
-    const currentKey = kuartalKey(now);
+    const currentKey = semesterKey(now);
     const rejects: Reject[] = [];
 
     const result = await dw.$transaction(async (tx) => {
-      const waktu = new Set((await tx.$queryRaw<{ k: number }[]>`SELECT kuartal_key AS k FROM dw_progres.dim_waktu`).map((r) => r.k));
-      if (!waktu.has(currentKey)) throw new Error(`Kuartal ${currentKey} belum ada di dim_waktu; perluas rentang di dw/ddl.sql.`);
+      const waktu = new Set((await tx.$queryRaw<{ k: number }[]>`SELECT semester_key AS k FROM dw_progres.dim_waktu`).map((r) => r.k));
+      if (!waktu.has(currentKey)) throw new Error(`Semester ${currentKey} belum ada di dim_waktu; perluas rentang di dw/ddl.sql.`);
       const statusKey = await lookup(tx, Prisma.sql`SELECT kode_status AS k, status_key AS v FROM dw_progres.dim_status_ta`);
       const kategoriKey = await lookup(tx, Prisma.sql`SELECT kategori_durasi AS k, kategori_key AS v FROM dw_penyelesaian.dim_kategori_durasi`);
       const dims = dimensions(tx, today);
@@ -324,10 +324,10 @@ export async function runEtl({ oltp, dw, trigger, now = new Date() }: { oltp: Pr
       if (failed.length) throw Object.assign(new Error(`Quality check gagal: ${failed.map((c) => c.nama).join("; ")}`), { checks });
 
       if (trigger === "BACKFILL") {
-        // Default tim #4: isi kuartal lalu yang belum ada sebagai perkiraan bertanda is_backfill.
-        const earliest = Math.max(20251, Math.min(...items.map((ta) => kuartalKey(ta.createdAt))));
-        for (let key = kuartalSebelumnya(currentKey); key >= earliest; key = kuartalSebelumnya(key)) {
-          const end = akhirKuartal(key);
+        // Default tim #4: isi semester lalu yang belum ada sebagai perkiraan bertanda is_backfill.
+        const earliest = Math.max(20241, Math.min(...items.map((ta) => semesterKey(ta.createdAt))));
+        for (let key = semesterSebelumnya(currentKey); key >= earliest; key = semesterSebelumnya(key)) {
+          const end = akhirSemester(key);
           const asOf = new Date(end.getTime() + (24 * 60 - 7 * 60) * 60_000 - 1000); // 23:59:59 WIB
           rows.progres_backfill += await loadProgres(tx, dims, statusKey, items, key, asOf, true, rejects);
         }

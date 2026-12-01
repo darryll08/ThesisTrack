@@ -12,7 +12,7 @@ import {
 import { calculateAnalytics } from "@/lib/phase5";
 import { prisma } from "@/lib/prisma";
 
-const KEYS = ["tahun", "kuartal", "prodi", "level", "baris", "risiko", "review", "durasi"] as const;
+const KEYS = ["tahun", "semester", "prodi", "level", "baris", "risiko", "review", "durasi"] as const;
 const fmt = (value: number | null | undefined, digits = 1) =>
   value === null || value === undefined ? "—" : value.toLocaleString("id-ID", { maximumFractionDigits: digits });
 const DURASI_LEGEND = {
@@ -81,7 +81,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/koordi
   const drillHref = (dd: string) => (perKey: number, prodi: string, kategori: string) =>
     `${hrefWith(params, { dd, dper: perKey, dprodi: prodi, dkat: kategori })}#${dd}`;
   const closeDrill = (dd: string) => `${hrefWith(params, {})}#${dd}`;
-  const perLabel = f.level === "tahun" ? "Tahun" : "Kuartal";
+  const perLabel = f.level === "tahun" ? "Tahun akademik" : "Semester";
 
   return <main className="mx-auto min-h-screen max-w-7xl space-y-6 p-6 sm:p-10">
     <PageHeader eyebrow="KOORDINATOR" title="Analisis Tugas Akhir" />
@@ -107,10 +107,10 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/koordi
             : "Belum ada data."}
         </p>
         <form className="olap-filter" method="get">
-          <label>Tahun<select name="tahun" defaultValue={f.tahun ?? ""}><option value="">Semua</option>{warehouse.options.tahun.map((t) => <option key={t} value={t}>{t}</option>)}</select></label>
-          <label>Kuartal<select name="kuartal" defaultValue={f.kuartal ?? ""}><option value="">Semua</option>{[1, 2, 3, 4].map((q) => <option key={q} value={q}>Q{q}</option>)}</select></label>
+          <label>Tahun akademik<select name="tahun" defaultValue={f.tahun ?? ""}><option value="">Semua</option>{warehouse.options.tahun.map((t) => <option key={t} value={t}>{t}/{t + 1}</option>)}</select></label>
+          <label>Semester<select name="semester" defaultValue={f.semester ?? ""}><option value="">Semua</option><option value="1">Ganjil</option><option value="2">Genap</option></select></label>
           <label>Prodi<select name="prodi" defaultValue={f.prodi ?? ""}><option value="">Semua</option>{warehouse.options.prodi.map((p) => <option key={p} value={p}>{p}</option>)}</select></label>
-          <label>Tampilkan per<select name="level" defaultValue={f.level}><option value="kuartal">Kuartal</option><option value="tahun">Tahun</option></select></label>
+          <label>Tampilkan per<select name="level" defaultValue={f.level}><option value="semester">Semester</option><option value="tahun">Tahun akademik</option></select></label>
           <label>Baris tabel<select name="baris" defaultValue={baris}><option value="prodi">Program studi</option><option value="periode">Periode</option></select></label>
           <label>Risiko<select name="risiko" defaultValue={f.risiko ?? ""}><option value="">Semua</option>{RISIKO.map((v) => <option key={v} value={v}>{kategoriLabel(v)}</option>)}</select></label>
           <label>Status bimbingan<select name="review" defaultValue={f.review ?? ""}><option value="">Semua</option>{STATUS_REVIEW.map((v) => <option key={v} value={v}>{kategoriLabel(v)}</option>)}</select></label>
@@ -168,7 +168,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/koordi
         <OlapPivot rows={warehouse.dw3.pivot} kategori={warehouse.dw3.kategori} baris={baris} caption="Penyelesaian per prodi, periode selesai, dan lama pengerjaan" drillHref={drillHref("dw3")} legend={DURASI_LEGEND} />
         <p className="olap-note">Belum selesai: <strong>{warehouse.dw3.belumSelesai}</strong> TA</p>
         <div className="olap-grid">
-          <table className="olap-table"><caption>Ringkasan per {perLabel.toLowerCase()} selesai</caption>
+          <table className="olap-table"><caption>Ringkasan TA selesai per {perLabel.toLowerCase()}</caption>
             <thead><tr><th>{perLabel}</th><th>Selesai</th><th>Rata-rata hari</th><th>Rata-rata bulan</th></tr></thead>
             <tbody>{warehouse.dw3.ringkas.map((r) => <tr key={r.per_key}><th scope="row">{r.per_label}</th><td>{r.selesai}</td><td>{fmt(r.rata_hari, 0)}</td><td>{fmt(r.rata_bulan)}</td></tr>)}</tbody>
           </table>
