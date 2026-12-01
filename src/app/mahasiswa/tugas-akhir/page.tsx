@@ -50,7 +50,7 @@ export default async function MahasiswaTugasAkhirPage() {
 
   return (
     <main className="mx-auto min-h-screen max-w-5xl space-y-6 p-6 sm:p-10">
-      <PageHeader eyebrow="AKADEMIK" title="Tugas Akhir" description="Status, pembimbing, personal roadmap, dan riwayat pengajuan topik." />
+      <PageHeader eyebrow="AKADEMIK" title="Tugas Akhir" />
 
       {!tugasAkhir ? (
         <section className="editorial-section">

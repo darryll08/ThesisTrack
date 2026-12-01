@@ -76,7 +76,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/koordi
   const perLabel = f.level === "tahun" ? "Tahun" : "Kuartal";
 
   return <main className="mx-auto min-h-screen max-w-7xl space-y-6 p-6 sm:p-10">
-    <PageHeader eyebrow="OPERASIONAL AKADEMIK" title="Analytics Tugas Akhir" description="Ringkasan operasional dan analisis OLAP dari data warehouse ThesisTrack." />
+    <PageHeader eyebrow="OPERASIONAL AKADEMIK" title="Analytics Tugas Akhir" />
     <p className="population-note">Populasi analisis <strong>{analytics.population}</strong> TA ACTIVE + COMPLETED</p>
     <section className="analytics-metrics">
       <article><p>Rata-rata Progress Roadmap</p><strong>{analytics.averageRoadmapCompletion === null ? "N/A" : analytics.averageRoadmapCompletion.toFixed(1)}{analytics.averageRoadmapCompletion === null ? null : <span>%</span>}</strong><div className="metric-meter" aria-hidden="true"><span style={{ width: `${analytics.averageRoadmapCompletion ?? 0}%` }} /></div></article>
@@ -84,16 +84,16 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/koordi
     </section>
     <section className="analytics-distribution"><div className="section-title"><p className="eyebrow">PERSONAL ROADMAP</p><h2>Penggunaan Roadmap</h2></div><div className="space-y-4"><div className="distribution-row"><div><span>TA dengan roadmap</span><strong>{analytics.withRoadmap}</strong></div></div><div className="distribution-row"><div><span>TA tanpa roadmap</span><strong>{analytics.withoutRoadmap}</strong></div></div></div></section>
 
-    {warehouse.state === "unconfigured" ? <p role="status" className="rounded bg-amber-50 p-4 text-sm text-amber-900">Data warehouse belum dikonfigurasi (DW_READ_URL kosong). Analisis OLAP akan tampil setelah ETL pertama dijalankan.</p> : null}
-    {warehouse.state === "error" ? <p role="alert" className="rounded bg-red-50 p-4 text-sm text-red-800">Data warehouse tidak dapat dibaca saat ini. Ringkasan operasional di atas tetap berasal dari database utama.</p> : null}
+    {warehouse.state === "unconfigured" ? <p role="status" className="rounded bg-amber-50 p-4 text-sm text-amber-900">Data warehouse belum terhubung.</p> : null}
+    {warehouse.state === "error" ? <p role="alert" className="rounded bg-red-50 p-4 text-sm text-red-800">Data warehouse gagal dibaca.</p> : null}
 
     {warehouse.state === "ready" ? <>
       <section className="olap-panel">
-        <div className="section-title"><p className="eyebrow">DATA WAREHOUSE · OLAP</p><h2>Analisis Multidimensi</h2></div>
+        <div className="section-title"><p className="eyebrow">DATA WAREHOUSE</p><h2>Analisis OLAP</h2></div>
         <p className="text-sm text-slate-600">
           {warehouse.options.refresh
-            ? <>Terakhir di-refresh {formatJakartaDateTime(warehouse.options.refresh.finished_at)} (run #{warehouse.options.refresh.run_id}, {warehouse.options.refresh.trigger.toLowerCase()}) · quality check {warehouse.options.refresh.checks?.filter((c) => c.lulus).length ?? 0}/{warehouse.options.refresh.checks?.length ?? 0} lulus.</>
-            : "ETL belum pernah berhasil dijalankan."}
+            ? <>Diperbarui {formatJakartaDateTime(warehouse.options.refresh.finished_at)} · quality check {warehouse.options.refresh.checks?.filter((c) => c.lulus).length ?? 0}/{warehouse.options.refresh.checks?.length ?? 0} lulus.</>
+            : "Belum ada data. ETL belum pernah berhasil."}
         </p>
         <form className="olap-filter" method="get">
           <label>Tahun<select name="tahun" defaultValue={f.tahun ?? ""}><option value="">Semua</option>{warehouse.options.tahun.map((t) => <option key={t} value={t}>{t}</option>)}</select></label>
@@ -112,11 +112,11 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/koordi
         <div className="section-title"><p className="eyebrow">DW 1 · MONITORING PROGRES DAN RISIKO</p><h2>Distribusi Risiko TA per {perLabel}</h2></div>
         <OlapBars rows={warehouse.dw1.pivot} kategori={warehouse.dw1.kategori} title="Distribusi risiko per periode" />
         <OlapPivot rows={warehouse.dw1.pivot} kategori={warehouse.dw1.kategori} baris={baris} caption="Distribusi risiko per prodi dan periode" drillHref={drillHref("dw1")} />
-        <p className="olap-note">Angka = baris fakta TA-kuartal (snapshot terakhir tiap kuartal). Pada level tahun, satu TA dapat terhitung di beberapa kuartal.</p>
+        <p className="olap-note">Satuan: TA per kuartal. Di level tahun, satu TA bisa terhitung lebih dari sekali.</p>
         <div className="olap-grid">
           <table className="olap-table"><caption>Ringkasan per {perLabel.toLowerCase()}</caption>
             <thead><tr><th>{perLabel}</th><th>TA aktif</th><th>Risiko tinggi</th><th>% tinggi</th><th>Rata-rata progres</th><th>Tanpa roadmap</th></tr></thead>
-            <tbody>{warehouse.dw1.ringkas.map((r) => <tr key={r.per_key}><th scope="row">{r.per_label}{r.backfill ? <small title="Diisi dari backfill perkiraan"> *</small> : null}</th><td>{r.aktif}</td><td>{r.tinggi}</td><td>{pct(r.tinggi, r.aktif)}</td><td>{r.rata_progres === null ? "—" : `${fmt(r.rata_progres)}%`}</td><td>{r.tanpa_roadmap}</td></tr>)}</tbody>
+            <tbody>{warehouse.dw1.ringkas.map((r) => <tr key={r.per_key}><th scope="row">{r.per_label}{r.backfill ? <small title="Data perkiraan"> *</small> : null}</th><td>{r.aktif}</td><td>{r.tinggi}</td><td>{pct(r.tinggi, r.aktif)}</td><td>{r.rata_progres === null ? "—" : `${fmt(r.rata_progres)}%`}</td><td>{r.tanpa_roadmap}</td></tr>)}</tbody>
           </table>
           {!f.risiko ? <table className="olap-table"><caption>Proporsi risiko TINGGI per prodi</caption>
             <thead><tr><th>Prodi</th><th>TA aktif</th><th>Tinggi</th><th>Proporsi</th></tr></thead>
@@ -128,7 +128,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/koordi
             })}</tbody>
           </table> : null}
         </div>
-        {warehouse.dw1.ringkas.some((r) => r.backfill) ? <p className="olap-note">* Kuartal sebelum ETL pertama diisi dengan backfill perkiraan dari data saat ini (Laporan 6.2a).</p> : null}
+        {warehouse.dw1.ringkas.some((r) => r.backfill) ? <p className="olap-note">* Data perkiraan (backfill), dihitung dari data saat ini.</p> : null}
         {drill?.dw === "dw1" && warehouse.detail ? <DrillPanel title={`Drill-down: ${drill.prodi} · ${kategoriLabel(drill.kategori)}`} close={closeDrill("dw1")}
           head={["NIM", "Mahasiswa", "Periode", "Status TA", "Progres", "Hari tanpa aktivitas"]}
           rows={(warehouse.detail as Awaited<ReturnType<typeof progresDetail>>).map((r) => [r.nim ?? "—", r.nama, r.periode, r.status, `${fmt(r.persen_progres)}%`, fmt(r.hari_tanpa_aktivitas, 0)])} /> : null}
@@ -139,7 +139,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/koordi
         <OlapBars rows={warehouse.dw2.pivot} kategori={warehouse.dw2.kategori} title="Pengajuan bimbingan per periode" />
         <OlapPivot rows={warehouse.dw2.pivot} kategori={warehouse.dw2.kategori} baris={baris} caption="Pengajuan bimbingan per prodi, periode, dan status review" drillHref={drillHref("dw2")} />
         <div className="olap-grid">
-          <table className="olap-table"><caption>Ringkasan per {perLabel.toLowerCase()} (kuartal pengajuan)</caption>
+          <table className="olap-table"><caption>Ringkasan per {perLabel.toLowerCase()} pengajuan</caption>
             <thead><tr><th>{perLabel}</th><th>Pengajuan</th><th>Review selesai</th><th>% perlu revisi</th><th>Rata-rata jam respons</th></tr></thead>
             <tbody>{warehouse.dw2.ringkas.map((r) => <tr key={r.per_key}><th scope="row">{r.per_label}</th><td>{r.pengajuan}</td><td>{r.review}</td><td>{pct(r.revisi, r.review)}</td><td>{fmt(r.jam)}</td></tr>)}</tbody>
           </table>
@@ -157,7 +157,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/koordi
         <div className="section-title"><p className="eyebrow">DW 3 · ANALISIS PENYELESAIAN</p><h2>Penyelesaian TA per {perLabel} Selesai</h2></div>
         <OlapBars rows={warehouse.dw3.pivot} kategori={warehouse.dw3.kategori} title="Penyelesaian per periode" />
         <OlapPivot rows={warehouse.dw3.pivot} kategori={warehouse.dw3.kategori} baris={baris} caption="Penyelesaian per prodi, periode selesai, dan kategori durasi" drillHref={drillHref("dw3")} />
-        <p className="olap-note">Belum selesai (ACTIVE, kuartal_key 0): <strong>{warehouse.dw3.belumSelesai}</strong> TA. Kategori &quot;Perlu verifikasi&quot; = durasi lebih dari 12 bulan, menunggu pengecekan koordinator.</p>
+        <p className="olap-note">Belum selesai: <strong>{warehouse.dw3.belumSelesai}</strong> TA. Perlu verifikasi = durasi lebih dari 12 bulan.</p>
         <div className="olap-grid">
           <table className="olap-table"><caption>Ringkasan per {perLabel.toLowerCase()} selesai</caption>
             <thead><tr><th>{perLabel}</th><th>Selesai</th><th>Rata-rata hari</th><th>Rata-rata bulan</th></tr></thead>

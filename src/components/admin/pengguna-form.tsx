@@ -89,7 +89,7 @@ export function PenggunaForm({ user, prodis }: PenggunaFormProps) {
       </div>
       {!user ? (
         <div className="md:col-span-2">
-          <label htmlFor="password" className="mb-1 block font-medium">Temporary password</label>
+          <label htmlFor="password" className="mb-1 block font-medium">Password sementara</label>
           <input id="password" name="password" type="password" autoComplete="new-password" minLength={8} required disabled={pending} className={inputClass} />
           <Errors errors={state.errors?.password} />
         </div>

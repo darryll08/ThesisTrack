@@ -56,7 +56,7 @@ export default async function MahasiswaBimbinganPage() {
 
   return (
     <main className="mx-auto min-h-screen max-w-6xl space-y-6 p-6 sm:p-10">
-      <PageHeader eyebrow="AKADEMIK" title="Bimbingan" description="Pengajuan dan riwayat bimbingan tugas akhir." />
+      <PageHeader eyebrow="AKADEMIK" title="Bimbingan" />
       {!tugasAkhir ? (
         <p className="rounded bg-amber-50 p-4 text-amber-900">
           Bimbingan tersedia setelah tugas akhir berstatus ACTIVE.

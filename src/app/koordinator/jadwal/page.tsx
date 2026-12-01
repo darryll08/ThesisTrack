@@ -84,7 +84,7 @@ export default async function KoordinatorJadwalPage({
 
   return (
     <main className="mx-auto min-h-screen max-w-7xl space-y-6 p-6 sm:p-10">
-      <PageHeader eyebrow="OPERASIONAL AKADEMIK" title="Jadwal Seminar Hasil &amp; Sidang" description="Kelola penjadwalan akademik dan penggunaan ruang." />
+      <PageHeader eyebrow="OPERASIONAL AKADEMIK" title="Jadwal Seminar Hasil &amp; Sidang" />
       <section className="rounded-lg border border-slate-200 bg-white p-6">
         <h2 className="mb-4 text-lg font-semibold">
           {editable ? "Edit jadwal" : "Buat jadwal"}

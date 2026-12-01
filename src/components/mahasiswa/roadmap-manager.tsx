@@ -69,10 +69,10 @@ export function RoadmapManager({ tugasAkhirId, items, editable }: { tugasAkhirId
   return <section className="space-y-5">
     <ThesisProgressTrack milestones={items} />
     {editable ? <div className="roadmap-editor">
-      <div className="section-title"><p className="eyebrow">PERSONAL ROADMAP</p><h2>Kelola Roadmap Saya</h2><p>Checklist pribadi ini fleksibel dan bukan persentase resmi penyelesaian tugas akhir.</p></div>
-      {items.length ? <ol className="roadmap-list">{items.map((item, index) => <ItemRow key={item.id} item={item} first={index === 0} last={index === items.length - 1} />)}</ol> : !editorOpen ? <div className="roadmap-empty"><strong>Belum ada roadmap</strong><p>Mulai kosong atau siapkan tujuh baris kosong sebagai panduan. Baris belum disimpan ke database.</p><div><button type="button" onClick={() => openEditor(7)}>Gunakan Panduan</button><button type="button" onClick={() => openEditor(1)}>Mulai Kosong</button></div></div> : null}
+      <div className="section-title"><p className="eyebrow">PERSONAL ROADMAP</p><h2>Kelola Roadmap Saya</h2><p>Checklist pribadi. Tidak menentukan status selesai resmi.</p></div>
+      {items.length ? <ol className="roadmap-list">{items.map((item, index) => <ItemRow key={item.id} item={item} first={index === 0} last={index === items.length - 1} />)}</ol> : !editorOpen ? <div className="roadmap-empty"><strong>Belum ada roadmap</strong><p>Mulai dari kosong atau pakai 7 baris kosong. Klik Simpan di tiap baris.</p><div><button type="button" onClick={() => openEditor(7)}>Gunakan Panduan</button><button type="button" onClick={() => openEditor(1)}>Mulai Kosong</button></div></div> : null}
       {draftRows.map((id, index) => <DraftRow key={id} tugasAkhirId={tugasAkhirId} autoFocus={index === 0} onRemove={() => removeDraft(id)} />)}
       {(items.length || editorOpen) ? <button type="button" className="roadmap-add" onClick={addDraft}><Plus size={15} /> Tambah item</button> : null}
-    </div> : <p className="empty-note">Roadmap read-only karena tugas akhir sudah selesai atau dibatalkan.</p>}
+    </div> : <p className="empty-note">Roadmap tidak bisa diubah karena tugas akhir sudah selesai atau dibatalkan.</p>}
   </section>;
 }

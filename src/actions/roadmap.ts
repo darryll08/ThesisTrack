@@ -38,7 +38,7 @@ async function editableItem(
     include: { tugasAkhir: { select: { mahasiswaId: true, status: true } } },
   });
   if (!item || !canEditRoadmap("MAHASISWA", mahasiswaId, item.tugasAkhir.mahasiswaId, item.tugasAkhir.status)) {
-    throw new RoadmapError("Item roadmap tidak ditemukan atau sudah read-only.");
+    throw new RoadmapError("Item roadmap tidak ditemukan atau tidak bisa diubah.");
   }
   return item;
 }
@@ -60,7 +60,7 @@ export async function createRoadmapItemAction(
         where: { id: parsed.data.tugasAkhirId, mahasiswaId: mahasiswa.id, status: { in: editableStatuses } },
         select: { id: true },
       });
-      if (!tugasAkhir) throw new RoadmapError("Roadmap tugas akhir ini sudah read-only.");
+      if (!tugasAkhir) throw new RoadmapError("Roadmap tugas akhir ini tidak bisa diubah.");
       const last = await tx.taMilestone.aggregate({
         where: { tugasAkhirId: tugasAkhir.id },
         _max: { urutan: true },

@@ -50,7 +50,7 @@ async function validProdi(prodiId: string | undefined) {
 }
 
 const activeSupervisorMessage =
-  "Dosen masih menjadi pembimbing aktif pada tugas akhir yang berjalan. Selesaikan atau ganti assignment pembimbing terlebih dahulu.";
+  "Dosen masih menjadi pembimbing aktif. Ganti pembimbingnya dulu.";
 
 class PenggunaError extends Error {}
 
@@ -172,7 +172,7 @@ export async function updatePenggunaAction(
           parsed.data.status !== StatusAktif.ACTIVE)
       ) {
         throw new PenggunaError(
-          "Akun Admin tidak boleh didemote atau dinonaktifkan.",
+          "Role akun Admin tidak boleh diubah atau dinonaktifkan.",
         );
       }
       if (

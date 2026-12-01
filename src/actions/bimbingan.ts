@@ -196,7 +196,7 @@ export async function reviewBimbinganAction(
         bimbingan.pembimbing.dosenId !== currentDosen.id ||
         bimbingan.pembimbing.status !== StatusAktif.ACTIVE
       ) {
-        throw new BimbinganError("Bimbingan ini bukan assignment aktif Anda.");
+        throw new BimbinganError("Bimbingan ini bukan dari mahasiswa bimbingan aktif Anda.");
       }
       if (bimbingan.pembimbing.tugasAkhir.status !== TugasAkhirStatus.ACTIVE) {
         throw new BimbinganError("Tugas akhir tidak lagi aktif.");

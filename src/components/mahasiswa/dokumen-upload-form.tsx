@@ -71,7 +71,7 @@ export function DokumenUploadForm({ tugasAkhirId }: { tugasAkhirId: string }) {
           }
         } catch {
           setSuccess(false);
-          setMessage("Upload gagal. Periksa konfigurasi penyimpanan dan coba lagi.");
+          setMessage("Upload gagal. Coba lagi.");
         }
       })();
     });

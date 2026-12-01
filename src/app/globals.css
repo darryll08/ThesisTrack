@@ -85,7 +85,6 @@ a, p, dd, td { overflow-wrap: anywhere; }
 .skip-link:focus { top: 10px; }
 .eyebrow { font-size: 10px; letter-spacing: 1.8px; font-weight: 700; color: #741b47; margin-bottom: 10px; }
 .page-heading { display: flex; align-items: end; justify-content: space-between; gap: 20px; padding-bottom: 26px; border-bottom: 1px solid #dbe0dc; margin-bottom: 28px; }
-.page-description { color: #68747b; margin-top: 10px; max-width: 620px; }
 .status-badge { display: inline-flex; align-items: center; gap: 6px; border-radius: 3px; padding: 4px 7px; font-size: 9px; line-height: 1.4; font-weight: 650; letter-spacing: .45px; max-width: 100%; }
 .status-badge > span { width: 4px; height: 4px; background: currentColor; flex-shrink: 0; }
 .status-badge.success { background: #eaf3ed; color: #176444; }.status-badge.waiting { background: #fff5cf; color: #735700; }.status-badge.attention { background: #f5eaf0; color: #741b47; }.status-badge.neutral { background: #edf0f1; color: #56646c; }
@@ -165,7 +164,6 @@ a[aria-current] .nav-icon { border-color: #ffffff40; background: #ffffff12; colo
 .app-content h1 { font-weight: 690; color: #092f4a; }
 .app-content h2 { color: #173f57; }
 .eyebrow { color: var(--role-accent); }
-.page-description { color: #63717a; }
 .context-label { color: #687881; font-size: 9px; font-weight: 700; letter-spacing: 1.5px; }
 
 .student-overview { position: relative; margin-top: -2px; padding: 30px; overflow: hidden; border: 1px solid #dce1df; border-top: 4px solid var(--role-accent); background: #eeefed; }

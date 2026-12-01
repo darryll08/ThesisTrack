@@ -19,7 +19,7 @@ export default async function AdminPage() {
 
   return (
     <main>
-      <PageHeader eyebrow="ADMINISTRASI SISTEM" title="Ringkasan sistem" description="Kelola akses pengguna dan fondasi data master ThesisTrack." />
+      <PageHeader eyebrow="ADMINISTRASI SISTEM" title="Ringkasan sistem" />
       <div className="mt-6 grid gap-4 sm:grid-cols-3">
         {cards.map(([label, value]) => (
           <section key={label} className="editorial-section">

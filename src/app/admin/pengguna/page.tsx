@@ -42,7 +42,7 @@ export default async function PenggunaPage({ searchParams }: PageProps<"/admin/p
 
   return (
     <main className="space-y-8">
-      <PageHeader eyebrow="ADMINISTRASI SISTEM" title="Pengguna" description="Kelola identitas, peran, dan status akses pengguna." />
+      <PageHeader eyebrow="ADMINISTRASI SISTEM" title="Pengguna" />
       {typeof params.message === "string" ? <p className="rounded bg-green-50 p-3 text-sm text-green-800">{params.message}</p> : null}
       {typeof params.error === "string" ? <p role="alert" className="rounded bg-red-50 p-3 text-sm text-red-800">{params.error}</p> : null}
       <section className="rounded-lg border border-slate-200 bg-white p-5">

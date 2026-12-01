@@ -118,14 +118,14 @@ export async function assignPembimbingAction(
 
     const messages: Partial<Record<typeof result, string>> = {
       NOT_FOUND: "Tugas akhir tidak ditemukan.",
-      INVALID_STATUS: "Status tugas akhir tidak memperbolehkan assignment.",
+      INVALID_STATUS: "Pembimbing tidak bisa ditetapkan pada status tugas akhir ini.",
       NO_PENDING_SUBMISSION:
         "Tugas akhir harus memiliki pengajuan yang menunggu review.",
       INVALID_DOSEN: "Pembimbing harus merupakan Dosen ACTIVE.",
       INVALID_EXISTING: "Data pembimbing aktif saat ini tidak valid.",
       COMPLETE: "Tugas akhir sudah memiliki dua pembimbing aktif.",
       PARTIAL_MISMATCH:
-        "Assignment aktif yang ada tidak sesuai. Histori tidak diubah.",
+        "Data pembimbing aktif tidak sesuai.",
     };
     if (messages[result]) return { success: false, message: messages[result]! };
 
@@ -137,7 +137,7 @@ export async function assignPembimbingAction(
       success: true,
       message:
         result === "EXISTING"
-          ? "Assignment pembimbing sudah lengkap; tidak ada duplikasi."
+          ? "Pembimbing sudah lengkap."
           : "Dua pembimbing berhasil ditetapkan.",
     };
   } catch {

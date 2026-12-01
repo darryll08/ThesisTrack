@@ -28,7 +28,7 @@ export default async function MahasiswaDokumenPage() {
 
   return (
     <main className="mx-auto min-h-screen max-w-6xl space-y-6 p-6 sm:p-10">
-      <PageHeader eyebrow="AKADEMIK" title="Dokumen" description="Dokumen tugas akhir dan riwayat versinya." />
+      <PageHeader eyebrow="AKADEMIK" title="Dokumen" />
       {tugasAkhir?.status === TugasAkhirStatus.ACTIVE ? (
         <section className="rounded-lg border border-slate-200 bg-white p-6">
           <h2 className="mb-4 text-lg font-semibold">Upload versi baru</h2>
