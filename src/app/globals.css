@@ -348,3 +348,32 @@ a[aria-current] .nav-icon { border-color: #ffffff40; background: #ffffff12; colo
   .auth-slideshow img:first-child { opacity: 1; transform: none; }
   .auth-slideshow img:not(:first-child) { display: none; }
 }
+
+/* Dashboard OLAP data warehouse (koordinator/analytics) */
+.olap-panel { display: grid; gap: 20px; padding: 30px; border: 1px solid #d9dfdd; background: #fff; scroll-margin-top: 24px; }
+.olap-panel .section-title { margin-bottom: 0; }
+.olap-filter { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; align-items: end; }
+.olap-filter label { display: grid; gap: 4px; color: #4c606b; font-size: 12px; font-weight: 600; }
+.olap-filter select { border: 1px solid #c9d0d3; border-radius: 4px; background: #fff; padding: 8px; color: var(--ink); font-weight: 400; }
+.olap-filter-actions { display: flex; gap: 8px; }
+.olap-pivot { border-collapse: collapse; min-width: 560px; }
+.olap-pivot th, .olap-pivot td { border: 1px solid #dde2e0; padding: 6px 10px; text-align: center; }
+.olap-pivot tbody th, .olap-pivot tfoot th { text-align: left; }
+.olap-pivot tfoot { font-weight: 700; background: #f4f5f1; }
+.olap-pivot a { color: #0a527e; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.olap-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 20px; }
+.olap-grid > .olap-table { display: block; max-width: 100%; overflow-x: auto; }
+.olap-table { border-collapse: collapse; font-size: 13px; }
+.olap-table caption { margin-bottom: 6px; color: #4c606b; font-size: 12px; font-weight: 700; text-align: left; }
+.olap-table th, .olap-table td { border-bottom: 1px solid #e4e8e6; padding: 6px 8px; text-align: left; }
+.olap-table td { font-variant-numeric: tabular-nums; }
+.olap-note { color: #5b6b74; font-size: 12px; }
+.olap-bars { display: grid; gap: 8px; }
+.olap-bars figcaption { display: flex; flex-wrap: wrap; gap: 14px; color: #4c606b; font-size: 12px; }
+.olap-bars figcaption i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; }
+.olap-bar-row { display: grid; grid-template-columns: 110px 1fr 40px; align-items: center; gap: 10px; font-size: 12px; }
+.olap-bar { display: flex; height: 14px; min-width: 2px; overflow: hidden; border-radius: 2px; }
+.olap-bar span { display: block; height: 100%; }
+.olap-drill { display: grid; gap: 10px; padding: 16px; border-left: 4px solid var(--role-accent); background: #f6f7f5; }
+.olap-drill h3 { font-size: 15px; font-weight: 700; }
+@media (max-width: 640px) { .olap-panel { padding: 18px; } .olap-bar-row { grid-template-columns: 80px 1fr 32px; } }

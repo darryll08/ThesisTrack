@@ -64,3 +64,36 @@ Rule lintas-record berikut ditegakkan melalui validasi service dan server transa
 - pembimbing, item roadmap opsional, dan dokumen pada satu bimbingan harus berasal dari TA yang sama;
 - validasi bimbingan memperbarui status dokumen tanpa memberi efek samping pada personal roadmap;
 - kapasitas ruangan harus positif, jam selesai harus setelah jam mulai, ruangan harus aktif, dan jadwal ruangan tidak boleh overlap.
+
+## Data warehouse dan OLAP (Laporan Final Project)
+
+Tiga data mart snowflake (`dw_progres`, `dw_bimbingan`, `dw_penyelesaian`) disimpan di database terpisah `thesistrack_dw`.
+Setiap tabel fakta terhubung ke tepat tiga dimensi, sesuai Gambar 1-3 laporan.
+
+| Bagian | File |
+|---|---|
+| DDL, constraint, isi statis dimensi | `dw/ddl.sql`, dijalankan `npm run dw:init` |
+| Role database (`dw_etl`, `dw_reader`) | `dw/roles.sql`, jalankan sekali di Neon |
+| Transform (kuartal, risiko, durasi, jam respons) | `src/lib/dw/transform.ts` + `npm run test:dw` |
+| ETL: extract, staging, transform, load, SCD, quality check | `src/lib/dw/etl.ts` |
+| ETL manual / backfill kuartal lalu | `npm run etl` / `npm run etl -- --backfill` |
+| ETL terjadwal harian 01.00 WIB | `vercel.json` -> `/api/cron/etl` (butuh `CRON_SECRET`) |
+| Dashboard OLAP koordinator | `/koordinator/analytics` |
+| Log refresh dan hasil quality check | tabel `public.etl_run_log` |
+
+Env: `DW_ETL_URL`, `DW_READ_URL`, `CRON_SECRET` (lihat `.env.example`). Jika `DW_READ_URL` kosong, halaman analytics tetap
+menampilkan ringkasan operasional dan memberi tahu bahwa DW belum dikonfigurasi.
+
+Data demo untuk mengisi laporan OLAP (36 TA, 2025-2026, non-production saja):
+
+```bash
+ALLOW_DEMO_DW_SEED=true DEMO_SEED_PASSWORD=... npm run demo:dw
+npm run etl -- --backfill
+```
+
+Keputusan desain yang tidak dirinci laporan:
+- DW1 memuat TA DRAFT/ACTIVE, ditambah COMPLETED hanya di kuartal selesainya; CANCELLED tidak dimuat.
+- SCD Tipe 2 `dim_mahasiswa` dipicu perubahan NIM; perubahan nama memakai Tipe 1.
+- TA dengan durasi > 12 bulan masuk kategori `PERLU_VERIFIKASI`.
+- Kuartal sebelum ETL pertama bisa diisi backfill perkiraan (`is_backfill = true`), karena histori tidak bisa direkonstruksi persis.
+

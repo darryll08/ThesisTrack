@@ -12,7 +12,11 @@
     "db:seed": "prisma db seed",
     "demo:reset": "node --experimental-strip-types prisma/demo.ts reset",
     "demo:reset:remote": "node --env-file=.env.demo.development.local --experimental-strip-types prisma/demo-remote.ts",
-    "demo:status": "node --experimental-strip-types prisma/demo.ts status"
+    "demo:status": "node --experimental-strip-types prisma/demo.ts status",
+    "test:dw": "node --experimental-strip-types src/lib/dw/transform.test.ts",
+    "dw:init": "node --experimental-strip-types dw/init.ts",
+    "etl": "node --experimental-strip-types dw/run-etl.ts",
+    "demo:dw": "node --experimental-strip-types prisma/demo-dw.ts"
   },
   "prisma": {
     "seed": "node prisma/seed.ts"

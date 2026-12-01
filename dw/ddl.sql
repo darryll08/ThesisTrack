@@ -1,0 +1,228 @@
+-- ThesisTrack Data Warehouse (thesistrack_dw)
+-- Snowflake schema sesuai Laporan Final Project Bab 2-7 (Gambar 1-3).
+-- Idempotent: aman dijalankan ulang (npm run dw:init).
+-- Setiap statement diakhiri ";" di akhir baris karena runner memecah file per statement.
+
+CREATE SCHEMA IF NOT EXISTS dw_progres;
+CREATE SCHEMA IF NOT EXISTS dw_bimbingan;
+CREATE SCHEMA IF NOT EXISTS dw_penyelesaian;
+
+-- Log refresh ETL: bukti "refresh terjadwal" (Tabel 11).
+CREATE TABLE IF NOT EXISTS public.etl_run_log (
+  run_id      serial PRIMARY KEY,
+  trigger     varchar(20)  NOT NULL CHECK (trigger IN ('CRON', 'MANUAL', 'BACKFILL')),
+  started_at  timestamptz  NOT NULL DEFAULT now(),
+  finished_at timestamptz,
+  status      varchar(10)  NOT NULL DEFAULT 'RUNNING' CHECK (status IN ('RUNNING', 'SUCCESS', 'FAILED')),
+  rows_loaded jsonb,
+  rejected    jsonb,
+  checks      jsonb,
+  error       text
+);
+
+-- =====================================================================
+-- DW 1: dw_progres (Gambar 1)
+-- fact_progres_kuartalan -> dim_waktu, dim_prodi, dim_risiko
+-- dim_risiko -> dim_status_ta, dim_mahasiswa (sub-dimensi)
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS dw_progres.dim_waktu (
+  kuartal_key  integer PRIMARY KEY CHECK (kuartal_key = 0 OR kuartal_key BETWEEN 20001 AND 99994),
+  tahun        smallint,
+  kuartal      smallint CHECK (kuartal BETWEEN 1 AND 4),
+  nama_kuartal varchar(20) NOT NULL,
+  tanggal_awal date,
+  tanggal_akhir date
+);
+
+CREATE TABLE IF NOT EXISTS dw_progres.dim_prodi (
+  prodi_key       serial PRIMARY KEY,
+  prodi_id        uuid NOT NULL UNIQUE,
+  kode_prodi      varchar(20) NOT NULL,
+  nama_prodi      varchar(255) NOT NULL,
+  nama_prodi_lama varchar(255),
+  tanggal_efektif date
+);
+
+CREATE TABLE IF NOT EXISTS dw_progres.dim_status_ta (
+  status_key  serial PRIMARY KEY,
+  kode_status varchar(20) NOT NULL UNIQUE,
+  nama_status varchar(50) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS dw_progres.dim_mahasiswa (
+  mahasiswa_key  serial PRIMARY KEY,
+  mahasiswa_id   uuid NOT NULL,
+  nim            varchar(50),
+  nama_mahasiswa varchar(255) NOT NULL,
+  berlaku_mulai  date NOT NULL,
+  berlaku_sampai date,
+  is_current     boolean NOT NULL DEFAULT true
+);
+CREATE UNIQUE INDEX IF NOT EXISTS dim_mahasiswa_current_uq ON dw_progres.dim_mahasiswa (mahasiswa_id) WHERE is_current;
+
+CREATE TABLE IF NOT EXISTS dw_progres.dim_risiko (
+  risiko_key      serial PRIMARY KEY,
+  status_key      integer NOT NULL REFERENCES dw_progres.dim_status_ta (status_key),
+  mahasiswa_key   integer NOT NULL REFERENCES dw_progres.dim_mahasiswa (mahasiswa_key),
+  kategori_risiko varchar(20) NOT NULL CHECK (kategori_risiko IN ('RENDAH', 'SEDANG', 'TINGGI', 'TIDAK_BERLAKU')),
+  batas_bawah_hari smallint,
+  batas_atas_hari  smallint,
+  UNIQUE (status_key, mahasiswa_key, kategori_risiko)
+);
+
+CREATE TABLE IF NOT EXISTS dw_progres.fact_progres_kuartalan (
+  kuartal_key           integer NOT NULL REFERENCES dw_progres.dim_waktu (kuartal_key),
+  tugas_akhir_id        uuid NOT NULL,
+  prodi_key             integer NOT NULL REFERENCES dw_progres.dim_prodi (prodi_key),
+  risiko_key            integer NOT NULL REFERENCES dw_progres.dim_risiko (risiko_key),
+  tanggal_snapshot      date NOT NULL,
+  jumlah_ta             smallint NOT NULL DEFAULT 1 CHECK (jumlah_ta = 1),
+  jumlah_milestone      smallint NOT NULL CHECK (jumlah_milestone >= 0),
+  milestone_selesai     smallint NOT NULL CHECK (milestone_selesai >= 0),
+  persen_progres        numeric(5, 2) NOT NULL CHECK (persen_progres BETWEEN 0 AND 100),
+  hari_tanpa_aktivitas  integer CHECK (hari_tanpa_aktivitas >= 0),
+  flag_ta_aktif         smallint NOT NULL CHECK (flag_ta_aktif IN (0, 1)),
+  flag_risiko_tinggi    smallint NOT NULL CHECK (flag_risiko_tinggi IN (0, 1)),
+  flag_memiliki_roadmap smallint NOT NULL CHECK (flag_memiliki_roadmap IN (0, 1)),
+  -- shortcut: backfill kuartal lalu adalah perkiraan dari data saat ini (Laporan 6.2a), ditandai agar bisa dipisahkan.
+  is_backfill           boolean NOT NULL DEFAULT false,
+  PRIMARY KEY (kuartal_key, tugas_akhir_id),
+  CHECK (milestone_selesai <= jumlah_milestone)
+);
+
+-- =====================================================================
+-- DW 2: dw_bimbingan (Gambar 2)
+-- fact_bimbingan -> dim_waktu, dim_prodi, dim_status_review
+-- dim_status_review -> dim_mahasiswa, dim_dosen (sub-dimensi)
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS dw_bimbingan.dim_waktu (LIKE dw_progres.dim_waktu INCLUDING ALL);
+CREATE TABLE IF NOT EXISTS dw_bimbingan.dim_prodi (
+  prodi_key       serial PRIMARY KEY,
+  prodi_id        uuid NOT NULL UNIQUE,
+  kode_prodi      varchar(20) NOT NULL,
+  nama_prodi      varchar(255) NOT NULL,
+  nama_prodi_lama varchar(255),
+  tanggal_efektif date
+);
+
+CREATE TABLE IF NOT EXISTS dw_bimbingan.dim_mahasiswa (
+  mahasiswa_key  serial PRIMARY KEY,
+  mahasiswa_id   uuid NOT NULL,
+  nim            varchar(50),
+  nama_mahasiswa varchar(255) NOT NULL,
+  berlaku_mulai  date NOT NULL,
+  berlaku_sampai date,
+  is_current     boolean NOT NULL DEFAULT true
+);
+CREATE UNIQUE INDEX IF NOT EXISTS dim_mahasiswa_current_uq ON dw_bimbingan.dim_mahasiswa (mahasiswa_id) WHERE is_current;
+
+CREATE TABLE IF NOT EXISTS dw_bimbingan.dim_dosen (
+  dosen_key  serial PRIMARY KEY,
+  dosen_id   uuid NOT NULL UNIQUE,
+  nip        varchar(50),
+  nama_dosen varchar(255) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS dw_bimbingan.dim_status_review (
+  status_review_key serial PRIMARY KEY,
+  mahasiswa_key     integer NOT NULL REFERENCES dw_bimbingan.dim_mahasiswa (mahasiswa_key),
+  dosen_key         integer NOT NULL REFERENCES dw_bimbingan.dim_dosen (dosen_key),
+  kode_status       varchar(20) NOT NULL CHECK (kode_status IN ('MENUNGGU', 'TERVALIDASI', 'PERLU_REVISI')),
+  nama_status       varchar(50) NOT NULL,
+  UNIQUE (mahasiswa_key, dosen_key, kode_status)
+);
+
+CREATE TABLE IF NOT EXISTS dw_bimbingan.fact_bimbingan (
+  bimbingan_id          uuid PRIMARY KEY,
+  kuartal_key           integer NOT NULL REFERENCES dw_bimbingan.dim_waktu (kuartal_key),
+  prodi_key             integer NOT NULL REFERENCES dw_bimbingan.dim_prodi (prodi_key),
+  status_review_key     integer NOT NULL REFERENCES dw_bimbingan.dim_status_review (status_review_key),
+  jumlah_pengajuan      smallint NOT NULL DEFAULT 1 CHECK (jumlah_pengajuan = 1),
+  jumlah_review_selesai smallint NOT NULL CHECK (jumlah_review_selesai IN (0, 1)),
+  jumlah_tervalidasi    smallint NOT NULL CHECK (jumlah_tervalidasi IN (0, 1)),
+  jumlah_perlu_revisi   smallint NOT NULL CHECK (jumlah_perlu_revisi IN (0, 1)),
+  jam_respons           numeric(10, 2) CHECK (jam_respons >= 0)
+);
+
+-- =====================================================================
+-- DW 3: dw_penyelesaian (Gambar 3)
+-- fact_penyelesaian -> dim_waktu, dim_prodi, dim_kategori_durasi
+-- dim_prodi -> dim_mahasiswa; dim_kategori_durasi -> dim_status_ta (sub-dimensi)
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS dw_penyelesaian.dim_waktu (LIKE dw_progres.dim_waktu INCLUDING ALL);
+CREATE TABLE IF NOT EXISTS dw_penyelesaian.dim_status_ta (LIKE dw_progres.dim_status_ta INCLUDING ALL);
+
+CREATE TABLE IF NOT EXISTS dw_penyelesaian.dim_mahasiswa (
+  mahasiswa_key  serial PRIMARY KEY,
+  mahasiswa_id   uuid NOT NULL,
+  nim            varchar(50),
+  nama_mahasiswa varchar(255) NOT NULL,
+  berlaku_mulai  date NOT NULL,
+  berlaku_sampai date,
+  is_current     boolean NOT NULL DEFAULT true
+);
+CREATE UNIQUE INDEX IF NOT EXISTS dim_mahasiswa_current_uq ON dw_penyelesaian.dim_mahasiswa (mahasiswa_id) WHERE is_current;
+
+-- Satu baris = satu program studi untuk satu mahasiswa (Gambar 3).
+CREATE TABLE IF NOT EXISTS dw_penyelesaian.dim_prodi (
+  prodi_key       serial PRIMARY KEY,
+  prodi_id        uuid NOT NULL,
+  mahasiswa_key   integer NOT NULL REFERENCES dw_penyelesaian.dim_mahasiswa (mahasiswa_key),
+  kode_prodi      varchar(20) NOT NULL,
+  nama_prodi      varchar(255) NOT NULL,
+  nama_prodi_lama varchar(255),
+  tanggal_efektif date,
+  UNIQUE (prodi_id, mahasiswa_key)
+);
+
+CREATE TABLE IF NOT EXISTS dw_penyelesaian.dim_kategori_durasi (
+  kategori_key      serial PRIMARY KEY,
+  status_key        integer NOT NULL REFERENCES dw_penyelesaian.dim_status_ta (status_key),
+  kategori_durasi   varchar(20) NOT NULL UNIQUE,
+  batas_bawah_bulan smallint,
+  batas_atas_bulan  smallint
+);
+
+CREATE TABLE IF NOT EXISTS dw_penyelesaian.fact_penyelesaian (
+  tugas_akhir_id        uuid PRIMARY KEY,
+  kuartal_key           integer NOT NULL REFERENCES dw_penyelesaian.dim_waktu (kuartal_key),
+  prodi_key             integer NOT NULL REFERENCES dw_penyelesaian.dim_prodi (prodi_key),
+  kategori_key          integer NOT NULL REFERENCES dw_penyelesaian.dim_kategori_durasi (kategori_key),
+  tanggal_mulai         date NOT NULL,
+  tanggal_selesai       date,
+  jumlah_ta             smallint NOT NULL DEFAULT 1 CHECK (jumlah_ta = 1),
+  jumlah_selesai        smallint NOT NULL CHECK (jumlah_selesai IN (0, 1)),
+  durasi_hari           integer CHECK (durasi_hari >= 0),
+  durasi_bulan          numeric(6, 2) CHECK (durasi_bulan >= 0),
+  jumlah_jadwal_seminar smallint NOT NULL DEFAULT 0 CHECK (jumlah_jadwal_seminar >= 0),
+  jumlah_jadwal_sidang  smallint NOT NULL DEFAULT 0 CHECK (jumlah_jadwal_sidang >= 0),
+  CHECK ((jumlah_selesai = 1) = (tanggal_selesai IS NOT NULL AND durasi_hari IS NOT NULL))
+);
+
+-- =====================================================================
+-- Data statis dimensi (Laporan 2.3c, 4.3c, 6.1d)
+-- dim_waktu: 24 kuartal Q1 2025 - Q4 2030 + baris 0 "Belum selesai".
+-- =====================================================================
+INSERT INTO dw_progres.dim_waktu (kuartal_key, tahun, kuartal, nama_kuartal, tanggal_awal, tanggal_akhir)
+SELECT y * 10 + q, y, q, 'Q' || q || ' ' || y,
+       make_date(y, (q - 1) * 3 + 1, 1),
+       (make_date(y, (q - 1) * 3 + 1, 1) + interval '3 months' - interval '1 day')::date
+FROM generate_series(2025, 2030) AS y, generate_series(1, 4) AS q
+ON CONFLICT (kuartal_key) DO NOTHING;
+INSERT INTO dw_progres.dim_waktu (kuartal_key, tahun, kuartal, nama_kuartal) VALUES (0, NULL, NULL, 'Belum selesai') ON CONFLICT (kuartal_key) DO NOTHING;
+INSERT INTO dw_bimbingan.dim_waktu SELECT * FROM dw_progres.dim_waktu ON CONFLICT (kuartal_key) DO NOTHING;
+INSERT INTO dw_penyelesaian.dim_waktu SELECT * FROM dw_progres.dim_waktu ON CONFLICT (kuartal_key) DO NOTHING;
+
+INSERT INTO dw_progres.dim_status_ta (kode_status, nama_status) VALUES
+  ('DRAFT', 'Draft'), ('ACTIVE', 'Aktif'), ('COMPLETED', 'Selesai'), ('CANCELLED', 'Dibatalkan')
+ON CONFLICT (kode_status) DO NOTHING;
+INSERT INTO dw_penyelesaian.dim_status_ta SELECT * FROM dw_progres.dim_status_ta ON CONFLICT (kode_status) DO NOTHING;
+
+-- Kategori durasi: batas bawah inklusif, batas atas eksklusif (12 bulan inklusif).
+-- PERLU_VERIFIKASI menampung durasi > 12 bulan yang ditahan untuk verifikasi koordinator.
+INSERT INTO dw_penyelesaian.dim_kategori_durasi (status_key, kategori_durasi, batas_bawah_bulan, batas_atas_bulan)
+SELECT s.status_key, k.kategori, k.bawah, k.atas
+FROM (VALUES ('0-4 bulan', 0, 4, 'COMPLETED'), ('4-8 bulan', 4, 8, 'COMPLETED'), ('8-12 bulan', 8, 12, 'COMPLETED'),
+             ('PERLU_VERIFIKASI', 12, NULL, 'COMPLETED'), ('BELUM_SELESAI', NULL, NULL, 'ACTIVE')) AS k (kategori, bawah, atas, kode)
+JOIN dw_penyelesaian.dim_status_ta s ON s.kode_status = k.kode
+ON CONFLICT (kategori_durasi) DO NOTHING;
