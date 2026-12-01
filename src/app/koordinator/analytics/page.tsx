@@ -92,18 +92,18 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/koordi
         <div className="section-title"><p className="eyebrow">DATA WAREHOUSE</p><h2>Analisis OLAP</h2></div>
         <p className="text-sm text-slate-600">
           {warehouse.options.refresh
-            ? <>Diperbarui {formatJakartaDateTime(warehouse.options.refresh.finished_at)} · quality check {warehouse.options.refresh.checks?.filter((c) => c.lulus).length ?? 0}/{warehouse.options.refresh.checks?.length ?? 0} lulus.</>
-            : "Belum ada data. ETL belum pernah berhasil."}
+            ? <>Data per {formatJakartaDateTime(warehouse.options.refresh.finished_at)}</>
+            : "Belum ada data."}
         </p>
         <form className="olap-filter" method="get">
           <label>Tahun<select name="tahun" defaultValue={f.tahun ?? ""}><option value="">Semua</option>{warehouse.options.tahun.map((t) => <option key={t} value={t}>{t}</option>)}</select></label>
           <label>Kuartal<select name="kuartal" defaultValue={f.kuartal ?? ""}><option value="">Semua</option>{[1, 2, 3, 4].map((q) => <option key={q} value={q}>Q{q}</option>)}</select></label>
           <label>Prodi<select name="prodi" defaultValue={f.prodi ?? ""}><option value="">Semua</option>{warehouse.options.prodi.map((p) => <option key={p} value={p}>{p}</option>)}</select></label>
-          <label>Level waktu<select name="level" defaultValue={f.level}><option value="kuartal">Kuartal (drill-down)</option><option value="tahun">Tahun (roll-up)</option></select></label>
-          <label>Baris pivot<select name="baris" defaultValue={baris}><option value="prodi">Program studi</option><option value="periode">Periode</option></select></label>
-          <label>Risiko (DW1)<select name="risiko" defaultValue={f.risiko ?? ""}><option value="">Semua</option>{RISIKO.map((v) => <option key={v} value={v}>{kategoriLabel(v)}</option>)}</select></label>
-          <label>Status review (DW2)<select name="review" defaultValue={f.review ?? ""}><option value="">Semua</option>{STATUS_REVIEW.map((v) => <option key={v} value={v}>{kategoriLabel(v)}</option>)}</select></label>
-          <label>Kategori durasi (DW3)<select name="durasi" defaultValue={f.durasi ?? ""}><option value="">Semua</option>{DURASI.map((v) => <option key={v} value={v}>{kategoriLabel(v)}</option>)}</select></label>
+          <label>Tampilkan per<select name="level" defaultValue={f.level}><option value="kuartal">Kuartal</option><option value="tahun">Tahun</option></select></label>
+          <label>Baris tabel<select name="baris" defaultValue={baris}><option value="prodi">Program studi</option><option value="periode">Periode</option></select></label>
+          <label>Risiko<select name="risiko" defaultValue={f.risiko ?? ""}><option value="">Semua</option>{RISIKO.map((v) => <option key={v} value={v}>{kategoriLabel(v)}</option>)}</select></label>
+          <label>Status bimbingan<select name="review" defaultValue={f.review ?? ""}><option value="">Semua</option>{STATUS_REVIEW.map((v) => <option key={v} value={v}>{kategoriLabel(v)}</option>)}</select></label>
+          <label>Lama pengerjaan<select name="durasi" defaultValue={f.durasi ?? ""}><option value="">Semua</option>{DURASI.map((v) => <option key={v} value={v}>{kategoriLabel(v)}</option>)}</select></label>
           <div className="olap-filter-actions"><button className="rounded bg-blue-700 px-4 py-2 text-white">Terapkan</button><Link href="/koordinator/analytics" className="rounded border border-slate-300 px-4 py-2">Reset</Link></div>
         </form>
       </section>

@@ -65,8 +65,8 @@ export async function filterOptions(dw: PrismaClient) {
     dw.$queryRaw<{ kode_prodi: string }[]>`
       SELECT kode_prodi FROM dw_progres.dim_prodi UNION SELECT kode_prodi FROM dw_bimbingan.dim_prodi
       UNION SELECT kode_prodi FROM dw_penyelesaian.dim_prodi ORDER BY 1`,
-    dw.$queryRaw<{ run_id: number; trigger: string; finished_at: Date; checks: { nama: string; lulus: boolean; info?: boolean }[] | null }[]>`
-      SELECT run_id, trigger, finished_at, checks FROM public.etl_run_log WHERE status = 'SUCCESS' ORDER BY run_id DESC LIMIT 1`,
+    dw.$queryRaw<{ finished_at: Date }[]>`
+      SELECT finished_at FROM public.etl_run_log WHERE status = 'SUCCESS' ORDER BY run_id DESC LIMIT 1`,
   ]);
   return { tahun: tahun.map((row) => row.tahun), prodi: prodi.map((row) => row.kode_prodi), refresh: refresh[0] ?? null };
 }
