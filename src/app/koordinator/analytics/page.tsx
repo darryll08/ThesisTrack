@@ -221,9 +221,9 @@ function persenSelesai(rows: { per_key: number; total: number; selesai: number }
   const total = rows.reduce((sum, r) => sum + r.total, 0);
   const selesai = rows.reduce((sum, r) => sum + r.selesai, 0);
   return {
-    label: "% selesai",
-    nilai: (key: string) => { const r = rows.find((x) => String(x.per_key) === key); return pct(r?.selesai ?? 0, r?.total ?? 0); },
-    total: pct(selesai, total),
+    label: "Selesai",
+    nilai: (key: string) => { const r = rows.find((x) => String(x.per_key) === key); return `${r?.selesai ?? 0} (${pct(r?.selesai ?? 0, r?.total ?? 0)})`; },
+    total: `${selesai} (${pct(selesai, total)})`,
   };
 }
 
