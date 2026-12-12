@@ -9,7 +9,7 @@ import {
   penyelesaianDetail, performaDosen, progres, progresDetail, ringkasanTa, type Filter,
 } from "@/lib/dw/queries";
 
-const KEYS = ["tahun", "semester", "prodi", "angkatan", "risiko", "frekuensi", "durasi", "dsort", "dprodi"] as const;
+const KEYS = ["tahun", "semester", "prodi", "angkatan", "risiko", "frekuensi", "durasi", "dsort", "dtab"] as const;
 const fmt = (value: number | null | undefined, digits = 1) =>
   value === null || value === undefined ? "—" : value.toLocaleString("id-ID", { maximumFractionDigits: digits });
 const pct = (part: number, whole: number) => (whole ? `${fmt((part / whole) * 100)}%` : "—");
@@ -121,7 +121,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/koordi
       <section id="dosen" className="olap-panel">
         <div className="section-title"><p className="eyebrow">DOSEN</p><h2>Performa Dosen</h2></div>
         <PerformaDosen rows={warehouse.dosen} sort={typeof params.dsort === "string" ? params.dsort : "bimbingan-desc"}
-          prodi={f.prodi ?? (typeof params.dprodi === "string" ? params.dprodi : "TSD")} prodiList={warehouse.options.prodi} lockProdi={Boolean(f.prodi)}
+          prodi={f.prodi ?? (typeof params.dtab === "string" ? params.dtab : "TSD")} prodiList={warehouse.options.prodi} lockProdi={Boolean(f.prodi)}
           href={(o) => `${hrefWith(params, o)}#dosen`} />
       </section>
 
@@ -187,7 +187,7 @@ function PerformaDosen({ rows: semua, sort, prodi, prodiList, lockProdi, href }:
   // Default hanya satu prodi (TSD) agar tabel tidak terlalu panjang; "Semua" menampilkan seluruh dosen.
   const rows = prodi === "SEMUA" ? semua : semua.filter((r) => r.prodi.split(", ").includes(prodi));
   const tabs = lockProdi ? null : <div className="dosen-tabs">{["TSD", ...prodiList.filter((p) => p !== "TSD"), "SEMUA"].map((p) =>
-    <Link key={p} href={href({ dprodi: p })} scroll={false} className={p === prodi ? "is-aktif" : ""}>{p === "SEMUA" ? `Semua (${semua.length})` : p}</Link>)}</div>;
+    <Link key={p} href={href({ dtab: p })} scroll={false} className={p === prodi ? "is-aktif" : ""}>{p === "SEMUA" ? `Semua (${semua.length})` : p}</Link>)}</div>;
   if (!rows.length) return <>{tabs}<p className="text-sm text-slate-600">Tidak ada data untuk filter ini.</p></>;
   const [key, dir] = sort.split("-") as [string, string];
   const value = (r: (typeof rows)[number]) =>
