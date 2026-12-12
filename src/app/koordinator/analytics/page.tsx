@@ -14,7 +14,7 @@ const fmt = (value: number | null | undefined, digits = 1) =>
   value === null || value === undefined ? "—" : value.toLocaleString("id-ID", { maximumFractionDigits: digits });
 const pct = (part: number, whole: number) => (whole ? `${fmt((part / whole) * 100)}%` : "—");
 const DURASI_LEGEND = {
-  "1 semester": "Tepat waktu (1 semester)", "2 semester": "2 semester", GAGAL: "Gagal (3 semester atau lebih)", MASIH_BERJALAN: "Masih berjalan",
+  "1 semester": "Tepat waktu (1 semester)", "2 semester": "Terlambat (2 semester)", GAGAL: "Gagal (3 semester atau lebih)", MASIH_BERJALAN: "Masih berjalan",
 };
 
 type Params = Record<string, string | string[] | undefined>;
