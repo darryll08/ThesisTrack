@@ -9,7 +9,7 @@ import {
   penyelesaianDetail, performaDosen, progres, progresDetail, ringkasanTa, type Filter,
 } from "@/lib/dw/queries";
 
-const KEYS = ["tahun", "semester", "prodi", "angkatan", "risiko", "frekuensi", "durasi", "dsort"] as const;
+const KEYS = ["tahun", "semester", "prodi", "angkatan", "risiko", "frekuensi", "durasi", "dsort", "dprodi"] as const;
 const fmt = (value: number | null | undefined, digits = 1) =>
   value === null || value === undefined ? "—" : value.toLocaleString("id-ID", { maximumFractionDigits: digits });
 const pct = (part: number, whole: number) => (whole ? `${fmt((part / whole) * 100)}%` : "—");
@@ -120,7 +120,9 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/koordi
 
       <section id="dosen" className="olap-panel">
         <div className="section-title"><p className="eyebrow">DOSEN</p><h2>Performa Dosen</h2></div>
-        <PerformaDosen rows={warehouse.dosen} sort={typeof params.dsort === "string" ? params.dsort : "bimbingan-desc"} href={(dsort) => `${hrefWith(params, { dsort })}#dosen`} />
+        <PerformaDosen rows={warehouse.dosen} sort={typeof params.dsort === "string" ? params.dsort : "bimbingan-desc"}
+          prodi={f.prodi ?? (typeof params.dprodi === "string" ? params.dprodi : "TSD")} prodiList={warehouse.options.prodi} lockProdi={Boolean(f.prodi)}
+          href={(o) => `${hrefWith(params, o)}#dosen`} />
       </section>
 
       <section id="dw3" className="olap-panel">
@@ -178,10 +180,15 @@ const DOSEN_KOLOM = [
 ] as const;
 
 /** Tabel dosen yang bisa diurutkan per kolom. */
-function PerformaDosen({ rows, sort, href }: {
-  rows: Awaited<ReturnType<typeof performaDosen>>; sort: string; href: (dsort: string) => string;
+function PerformaDosen({ rows: semua, sort, prodi, prodiList, lockProdi, href }: {
+  rows: Awaited<ReturnType<typeof performaDosen>>; sort: string; prodi: string; prodiList: string[]; lockProdi: boolean;
+  href: (o: Record<string, string>) => string;
 }) {
-  if (!rows.length) return <p className="text-sm text-slate-600">Tidak ada data untuk filter ini.</p>;
+  // Default hanya satu prodi (TSD) agar tabel tidak terlalu panjang; "Semua" menampilkan seluruh dosen.
+  const rows = prodi === "SEMUA" ? semua : semua.filter((r) => r.prodi.split(", ").includes(prodi));
+  const tabs = lockProdi ? null : <div className="dosen-tabs">{["TSD", ...prodiList.filter((p) => p !== "TSD"), "SEMUA"].map((p) =>
+    <Link key={p} href={href({ dprodi: p })} scroll={false} className={p === prodi ? "is-aktif" : ""}>{p === "SEMUA" ? `Semua (${semua.length})` : p}</Link>)}</div>;
+  if (!rows.length) return <>{tabs}<p className="text-sm text-slate-600">Tidak ada data untuk filter ini.</p></>;
   const [key, dir] = sort.split("-") as [string, string];
   const value = (r: (typeof rows)[number]) =>
     key === "nama" ? r.nama_dosen : key === "prodi" ? `${r.prodi} ${r.nama_dosen}` : key === "revisi" ? (r.bimbingan ? r.revisi / r.bimbingan : 0) : key === "jam" ? r.jam ?? 0 : key === "mahasiswa" ? r.mahasiswa : r.bimbingan;
@@ -190,12 +197,12 @@ function PerformaDosen({ rows, sort, href }: {
     const cmp = typeof x === "string" ? x.localeCompare(y as string, "id") : x - (y as number);
     return dir === "asc" ? cmp : -cmp;
   });
-  return <div className="overflow-x-auto"><table className="dosen-table">
+  return <>{tabs}<div className="overflow-x-auto"><table className="dosen-table">
     <thead><tr>{DOSEN_KOLOM.map((c) => {
       const aktif = key === c.key;
       const next = aktif && dir === "desc" ? "asc" : aktif ? "desc" : c.key === "nama" || c.key === "prodi" ? "asc" : "desc";
       return <th key={c.key} aria-sort={aktif ? (dir === "asc" ? "ascending" : "descending") : "none"}>
-        <Link href={href(`${c.key}-${next}`)} scroll={false} className={aktif ? "is-aktif" : ""}>{c.label}<span aria-hidden="true">{aktif ? (dir === "asc" ? "▲" : "▼") : "↕"}</span></Link>
+        <Link href={href({ dsort: `${c.key}-${next}` })} scroll={false} className={aktif ? "is-aktif" : ""}>{c.label}<span aria-hidden="true">{aktif ? (dir === "asc" ? "▲" : "▼") : "↕"}</span></Link>
       </th>;
     })}</tr></thead>
     <tbody>{sorted.map((d) => <tr key={d.nama_dosen}>
@@ -206,7 +213,7 @@ function PerformaDosen({ rows, sort, href }: {
       <td>{d.revisi} <small>({pct(d.revisi, d.bimbingan)})</small></td>
       <td>{fmt(d.jam)} jam</td>
     </tr>)}</tbody>
-  </table></div>;
+  </table></div></>;
 }
 
 /** Kolom "% selesai" per semester mulai untuk pivot DW3. */
