@@ -9,7 +9,7 @@ import { logoutAction } from "@/actions/auth";
 const navigation = {
   MAHASISWA: [["", "Ringkasan", LayoutDashboard], ["/tugas-akhir", "Tugas akhir", GraduationCap], ["/bimbingan", "Bimbingan", MessagesSquare], ["/dokumen", "Dokumen", Files], ["/workspace", "Workspace", ListTodo], ["/agenda", "Agenda", CalendarDays]],
   DOSEN: [["", "Ringkasan", LayoutDashboard], ["/tugas-akhir", "Mahasiswa bimbingan", GraduationCap], ["/bimbingan", "Review bimbingan", ClipboardCheck], ["/jadwal", "Jadwal saya", CalendarDays]],
-  KOORDINATOR: [["", "Ringkasan", LayoutDashboard], ["/tugas-akhir", "Tugas akhir", BookOpenCheck], ["/jadwal", "Jadwal ujian", CalendarDays], ["/monitoring", "Monitoring", Activity], ["/analytics", "Analytics", ChartNoAxesCombined]],
+  KOORDINATOR: [["", "Ringkasan", LayoutDashboard], ["/tugas-akhir", "Tugas akhir", BookOpenCheck], ["/jadwal", "Jadwal ujian", CalendarDays], ["/monitoring", "Monitoring", Activity], ["/analytics", "Analytics", ChartNoAxesCombined], ["/pengguna", "Pengguna", Users], ["/prodi", "Program studi", Building2], ["/ruangan", "Ruangan", DoorOpen]],
   ADMIN: [["", "Ringkasan sistem", LayoutDashboard], ["/pengguna", "Pengguna", Users], ["/prodi", "Program studi", Building2], ["/ruangan", "Ruangan", DoorOpen]],
 } as const;
 const roles = { MAHASISWA: "Mahasiswa", DOSEN: "Dosen", KOORDINATOR: "Koordinator", ADMIN: "Admin" };

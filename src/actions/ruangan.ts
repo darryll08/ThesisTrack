@@ -45,7 +45,7 @@ export async function createRuanganAction(
     return { success: false, message: "Ruangan gagal dibuat." };
   }
 
-  revalidatePath("/admin/ruangan");
+  revalidatePath("/koordinator/ruangan");
   return { success: true, message: "Ruangan berhasil dibuat." };
 }
 
@@ -67,15 +67,15 @@ export async function updateRuanganAction(
     return { success: false, message: "Ruangan gagal diperbarui." };
   }
 
-  revalidatePath("/admin/ruangan");
-  redirect("/admin/ruangan?message=Ruangan%20berhasil%20diperbarui");
+  revalidatePath("/koordinator/ruangan");
+  redirect("/koordinator/ruangan?message=Ruangan%20berhasil%20diperbarui");
 }
 
 export async function toggleRuanganStatusAction(formData: FormData) {
   await requireAdmin();
   const id = String(formData.get("id") ?? "");
   const room = await prisma.ruangan.findUnique({ where: { id }, select: { status: true } });
-  if (!room) redirect("/admin/ruangan?error=Ruangan%20tidak%20ditemukan");
+  if (!room) redirect("/koordinator/ruangan?error=Ruangan%20tidak%20ditemukan");
 
   await prisma.ruangan.update({
     where: { id },
@@ -86,8 +86,8 @@ export async function toggleRuanganStatusAction(formData: FormData) {
           : StatusAktif.ACTIVE,
     },
   });
-  revalidatePath("/admin/ruangan");
-  redirect("/admin/ruangan?message=Status%20Ruangan%20berhasil%20diubah");
+  revalidatePath("/koordinator/ruangan");
+  redirect("/koordinator/ruangan?message=Status%20Ruangan%20berhasil%20diubah");
 }
 
 export async function deleteRuanganAction(formData: FormData) {
@@ -96,15 +96,15 @@ export async function deleteRuanganAction(formData: FormData) {
   const references = await prisma.ujianTa.count({ where: { ruanganId: id } });
 
   if (references > 0) {
-    redirect("/admin/ruangan?error=Ruangan%20masih%20digunakan%20jadwal.%20Nonaktifkan%20sebagai%20alternatif");
+    redirect("/koordinator/ruangan?error=Ruangan%20masih%20digunakan%20jadwal.%20Nonaktifkan%20sebagai%20alternatif");
   }
 
   try {
     await prisma.ruangan.delete({ where: { id } });
   } catch {
-    redirect("/admin/ruangan?error=Ruangan%20tidak%20dapat%20dihapus");
+    redirect("/koordinator/ruangan?error=Ruangan%20tidak%20dapat%20dihapus");
   }
 
-  revalidatePath("/admin/ruangan");
-  redirect("/admin/ruangan?message=Ruangan%20berhasil%20dihapus");
+  revalidatePath("/koordinator/ruangan");
+  redirect("/koordinator/ruangan?message=Ruangan%20berhasil%20dihapus");
 }

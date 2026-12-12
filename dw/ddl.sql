@@ -55,6 +55,7 @@ CREATE TABLE IF NOT EXISTS dw_progres.dim_mahasiswa (
   mahasiswa_id   uuid NOT NULL,
   nim            varchar(50),
   nama_mahasiswa varchar(255) NOT NULL,
+  angkatan       smallint,
   berlaku_mulai  date NOT NULL,
   berlaku_sampai date,
   is_current     boolean NOT NULL DEFAULT true
@@ -93,8 +94,9 @@ CREATE TABLE IF NOT EXISTS dw_progres.fact_progres_semester (
 
 -- =====================================================================
 -- DW 2: dw_bimbingan (Gambar 2)
--- fact_bimbingan -> dim_waktu, dim_prodi, dim_status_review
--- dim_status_review -> dim_mahasiswa, dim_dosen (sub-dimensi)
+-- fact_bimbingan -> dim_waktu, dim_prodi, dim_pembimbing
+-- dim_pembimbing -> dim_mahasiswa, dim_dosen (sub-dimensi)
+-- Hanya bimbingan yang sudah terlaksana dan direview dosen (status MENUNGGU tidak dimuat).
 -- =====================================================================
 CREATE TABLE IF NOT EXISTS dw_bimbingan.dim_waktu (LIKE dw_progres.dim_waktu INCLUDING ALL);
 CREATE TABLE IF NOT EXISTS dw_bimbingan.dim_prodi (
@@ -111,6 +113,7 @@ CREATE TABLE IF NOT EXISTS dw_bimbingan.dim_mahasiswa (
   mahasiswa_id   uuid NOT NULL,
   nim            varchar(50),
   nama_mahasiswa varchar(255) NOT NULL,
+  angkatan       smallint,
   berlaku_mulai  date NOT NULL,
   berlaku_sampai date,
   is_current     boolean NOT NULL DEFAULT true
@@ -124,25 +127,24 @@ CREATE TABLE IF NOT EXISTS dw_bimbingan.dim_dosen (
   nama_dosen varchar(255) NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS dw_bimbingan.dim_status_review (
-  status_review_key serial PRIMARY KEY,
-  mahasiswa_key     integer NOT NULL REFERENCES dw_bimbingan.dim_mahasiswa (mahasiswa_key),
-  dosen_key         integer NOT NULL REFERENCES dw_bimbingan.dim_dosen (dosen_key),
-  kode_status       varchar(20) NOT NULL CHECK (kode_status IN ('MENUNGGU', 'TERVALIDASI', 'PERLU_REVISI')),
-  nama_status       varchar(50) NOT NULL,
-  UNIQUE (mahasiswa_key, dosen_key, kode_status)
+CREATE TABLE IF NOT EXISTS dw_bimbingan.dim_pembimbing (
+  pembimbing_key serial PRIMARY KEY,
+  mahasiswa_key  integer NOT NULL REFERENCES dw_bimbingan.dim_mahasiswa (mahasiswa_key),
+  dosen_key      integer NOT NULL REFERENCES dw_bimbingan.dim_dosen (dosen_key),
+  UNIQUE (mahasiswa_key, dosen_key)
 );
 
 CREATE TABLE IF NOT EXISTS dw_bimbingan.fact_bimbingan (
-  bimbingan_id          uuid PRIMARY KEY,
-  semester_key           integer NOT NULL REFERENCES dw_bimbingan.dim_waktu (semester_key),
-  prodi_key             integer NOT NULL REFERENCES dw_bimbingan.dim_prodi (prodi_key),
-  status_review_key     integer NOT NULL REFERENCES dw_bimbingan.dim_status_review (status_review_key),
-  jumlah_pengajuan      smallint NOT NULL DEFAULT 1 CHECK (jumlah_pengajuan = 1),
-  jumlah_review_selesai smallint NOT NULL CHECK (jumlah_review_selesai IN (0, 1)),
-  jumlah_tervalidasi    smallint NOT NULL CHECK (jumlah_tervalidasi IN (0, 1)),
-  jumlah_perlu_revisi   smallint NOT NULL CHECK (jumlah_perlu_revisi IN (0, 1)),
-  jam_respons           numeric(10, 2) CHECK (jam_respons >= 0)
+  bimbingan_id        uuid PRIMARY KEY,
+  semester_key        integer NOT NULL REFERENCES dw_bimbingan.dim_waktu (semester_key),
+  prodi_key           integer NOT NULL REFERENCES dw_bimbingan.dim_prodi (prodi_key),
+  pembimbing_key      integer NOT NULL REFERENCES dw_bimbingan.dim_pembimbing (pembimbing_key),
+  tanggal_bimbingan   date NOT NULL,
+  jumlah_bimbingan    smallint NOT NULL DEFAULT 1 CHECK (jumlah_bimbingan = 1),
+  jumlah_tervalidasi  smallint NOT NULL CHECK (jumlah_tervalidasi IN (0, 1)),
+  jumlah_perlu_revisi smallint NOT NULL CHECK (jumlah_perlu_revisi IN (0, 1)),
+  jam_respons         numeric(10, 2) NOT NULL CHECK (jam_respons >= 0),
+  CHECK (jumlah_tervalidasi + jumlah_perlu_revisi = 1)
 );
 
 -- =====================================================================
@@ -158,6 +160,7 @@ CREATE TABLE IF NOT EXISTS dw_penyelesaian.dim_mahasiswa (
   mahasiswa_id   uuid NOT NULL,
   nim            varchar(50),
   nama_mahasiswa varchar(255) NOT NULL,
+  angkatan       smallint,
   berlaku_mulai  date NOT NULL,
   berlaku_sampai date,
   is_current     boolean NOT NULL DEFAULT true
@@ -176,14 +179,18 @@ CREATE TABLE IF NOT EXISTS dw_penyelesaian.dim_prodi (
   UNIQUE (prodi_id, mahasiswa_key)
 );
 
+-- Lama pengerjaan dalam semester (1 semester, 2 semester, GAGAL >= 3 semester, MASIH_BERJALAN).
+-- GAGAL ada dua baris: TA selesai terlambat (COMPLETED) dan TA yang belum selesai padahal sudah >= 3 semester (ACTIVE).
 CREATE TABLE IF NOT EXISTS dw_penyelesaian.dim_kategori_durasi (
-  kategori_key      serial PRIMARY KEY,
-  status_key        integer NOT NULL REFERENCES dw_penyelesaian.dim_status_ta (status_key),
-  kategori_durasi   varchar(20) NOT NULL UNIQUE,
-  batas_bawah_bulan smallint,
-  batas_atas_bulan  smallint
+  kategori_key         serial PRIMARY KEY,
+  status_key           integer NOT NULL REFERENCES dw_penyelesaian.dim_status_ta (status_key),
+  kategori_durasi      varchar(20) NOT NULL,
+  batas_bawah_semester smallint,
+  batas_atas_semester  smallint,
+  UNIQUE (status_key, kategori_durasi)
 );
 
+-- semester_key = semester TA dimulai, sehingga setiap TA (selesai atau belum) masuk ke satu periode.
 CREATE TABLE IF NOT EXISTS dw_penyelesaian.fact_penyelesaian (
   tugas_akhir_id        uuid PRIMARY KEY,
   semester_key           integer NOT NULL REFERENCES dw_penyelesaian.dim_waktu (semester_key),
@@ -194,7 +201,7 @@ CREATE TABLE IF NOT EXISTS dw_penyelesaian.fact_penyelesaian (
   jumlah_ta             smallint NOT NULL DEFAULT 1 CHECK (jumlah_ta = 1),
   jumlah_selesai        smallint NOT NULL CHECK (jumlah_selesai IN (0, 1)),
   durasi_hari           integer CHECK (durasi_hari >= 0),
-  durasi_bulan          numeric(6, 2) CHECK (durasi_bulan >= 0),
+  durasi_semester       smallint NOT NULL CHECK (durasi_semester >= 1),
   jumlah_jadwal_seminar smallint NOT NULL DEFAULT 0 CHECK (jumlah_jadwal_seminar >= 0),
   jumlah_jadwal_sidang  smallint NOT NULL DEFAULT 0 CHECK (jumlah_jadwal_sidang >= 0),
   CHECK ((jumlah_selesai = 1) = (tanggal_selesai IS NOT NULL AND durasi_hari IS NOT NULL))
@@ -202,15 +209,14 @@ CREATE TABLE IF NOT EXISTS dw_penyelesaian.fact_penyelesaian (
 
 -- =====================================================================
 -- Data statis dimensi (Laporan 2.3c, 4.3c, 6.1d)
--- dim_waktu: 14 semester, Ganjil 2024/2025 - Genap 2030/2031, + baris 0 "Belum selesai".
+-- dim_waktu: 22 semester, Ganjil 2020/2021 - Genap 2030/2031.
 -- =====================================================================
 INSERT INTO dw_progres.dim_waktu (semester_key, tahun, semester, nama_semester, tanggal_awal, tanggal_akhir)
 SELECT y * 10 + s, y, s, CASE s WHEN 1 THEN 'Ganjil ' ELSE 'Genap ' END || y || '/' || (y + 1),
        CASE s WHEN 1 THEN make_date(y, 8, 1) ELSE make_date(y + 1, 2, 1) END,
        CASE s WHEN 1 THEN make_date(y + 1, 1, 31) ELSE make_date(y + 1, 7, 31) END
-FROM generate_series(2024, 2030) AS y, generate_series(1, 2) AS s
+FROM generate_series(2020, 2030) AS y, generate_series(1, 2) AS s
 ON CONFLICT (semester_key) DO NOTHING;
-INSERT INTO dw_progres.dim_waktu (semester_key, tahun, semester, nama_semester) VALUES (0, NULL, NULL, 'Belum selesai') ON CONFLICT (semester_key) DO NOTHING;
 INSERT INTO dw_bimbingan.dim_waktu SELECT * FROM dw_progres.dim_waktu ON CONFLICT (semester_key) DO NOTHING;
 INSERT INTO dw_penyelesaian.dim_waktu SELECT * FROM dw_progres.dim_waktu ON CONFLICT (semester_key) DO NOTHING;
 
@@ -219,14 +225,13 @@ INSERT INTO dw_progres.dim_status_ta (kode_status, nama_status) VALUES
 ON CONFLICT (kode_status) DO NOTHING;
 INSERT INTO dw_penyelesaian.dim_status_ta SELECT * FROM dw_progres.dim_status_ta ON CONFLICT (kode_status) DO NOTHING;
 
--- Kategori durasi: batas bawah inklusif, batas atas eksklusif (12 bulan inklusif).
--- PERLU_VERIFIKASI menampung durasi > 12 bulan yang ditahan untuk verifikasi koordinator.
-INSERT INTO dw_penyelesaian.dim_kategori_durasi (status_key, kategori_durasi, batas_bawah_bulan, batas_atas_bulan)
+-- Kategori durasi dalam semester (revisi dosen): 1 semester, 2 semester, GAGAL (>= 3 semester), MASIH_BERJALAN.
+INSERT INTO dw_penyelesaian.dim_kategori_durasi (status_key, kategori_durasi, batas_bawah_semester, batas_atas_semester)
 SELECT s.status_key, k.kategori, k.bawah, k.atas
-FROM (VALUES ('0-4 bulan', 0, 4, 'COMPLETED'), ('4-8 bulan', 4, 8, 'COMPLETED'), ('8-12 bulan', 8, 12, 'COMPLETED'),
-             ('PERLU_VERIFIKASI', 12, NULL, 'COMPLETED'), ('BELUM_SELESAI', NULL, NULL, 'ACTIVE')) AS k (kategori, bawah, atas, kode)
+FROM (VALUES ('1 semester', 1, 1, 'COMPLETED'), ('2 semester', 2, 2, 'COMPLETED'), ('GAGAL', 3, NULL, 'COMPLETED'),
+             ('GAGAL', 3, NULL, 'ACTIVE'), ('MASIH_BERJALAN', 1, 2, 'ACTIVE')) AS k (kategori, bawah, atas, kode)
 JOIN dw_penyelesaian.dim_status_ta s ON s.kode_status = k.kode
-ON CONFLICT (kategori_durasi) DO NOTHING;
+ON CONFLICT (status_key, kategori_durasi) DO NOTHING;
 
 -- Hak akses role dw_etl / dw_reader (dibuat lewat dw/roles.sql). Satu baris agar runner tidak memecahnya.
 DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dw_etl') THEN GRANT USAGE ON SCHEMA dw_progres, dw_bimbingan, dw_penyelesaian, public TO dw_etl; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA dw_progres, dw_bimbingan, dw_penyelesaian, public TO dw_etl; GRANT USAGE ON ALL SEQUENCES IN SCHEMA dw_progres, dw_bimbingan, dw_penyelesaian, public TO dw_etl; END IF; IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dw_reader') THEN GRANT USAGE ON SCHEMA dw_progres, dw_bimbingan, dw_penyelesaian, public TO dw_reader; GRANT SELECT ON ALL TABLES IN SCHEMA dw_progres, dw_bimbingan, dw_penyelesaian, public TO dw_reader; END IF; END $$;

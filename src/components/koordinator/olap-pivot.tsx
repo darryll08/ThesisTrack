@@ -2,15 +2,17 @@ import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import type { PivotRow } from "@/lib/dw/queries";
 
-// Warna per kategori: baik = hijau, menengah = kuning, buruk = merah, lainnya = ungu.
+// Warna per kategori: baik = hijau, menengah = kuning, buruk = merah; frekuensi bimbingan memakai warna netral.
 const HSL: Record<string, string> = {
-  hijau: "142 40% 52%", kuning: "43 85% 55%", merah: "0 65% 62%", ungu: "252 40% 64%",
+  hijau: "142 40% 52%", kuning: "43 85% 55%", merah: "0 65% 62%", ungu: "252 40% 64%", biru: "205 55% 62%", abu: "210 8% 70%",
 };
 const KATEGORI_WARNA: Record<string, keyof typeof HSL> = {
   RENDAH: "hijau", SEDANG: "kuning", TINGGI: "merah",
-  TERVALIDASI: "hijau", MENUNGGU: "kuning", PERLU_REVISI: "merah",
-  "0-4 bulan": "hijau", "4-8 bulan": "kuning", "8-12 bulan": "merah", PERLU_VERIFIKASI: "ungu",
+  "1-2 kali": "ungu", "3-5 kali": "biru", "6+ kali": "hijau",
+  "1 semester": "hijau", "2 semester": "kuning", GAGAL: "merah", MASIH_BERJALAN: "abu",
 };
+export const warnaKategori = (kategori: string, alpha = 1) =>
+  `hsl(${HSL[KATEGORI_WARNA[kategori] ?? "ungu"]} / ${alpha})`;
 const warna = (kategori: string, alpha = 1) => `hsl(${HSL[KATEGORI_WARNA[kategori] ?? "ungu"]} / ${alpha})`;
 export const kategoriLabel = (value: string) => value.replaceAll("_", " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
 
@@ -22,10 +24,12 @@ type Props = {
   drillHref: (perKey: number, prodi: string, kategori: string) => string;
   /** Nama kolom yang lebih mudah dibaca, ditampilkan sebagai keterangan di atas tabel. */
   legend?: Record<string, string>;
+  /** Baris total dan persentase; dimatikan bila angka lintas periode tidak boleh dijumlahkan. */
+  showTotal?: boolean;
 };
 
 /** Tabel silang periode × prodi × kategori (pivot), seperti Tabel 3, 5, dan 7 laporan. Setiap angka bisa di-drill-down. */
-export function OlapPivot({ rows, kategori, baris, caption, drillHref, legend }: Props) {
+export function OlapPivot({ rows, kategori, baris, caption, drillHref, legend, showTotal = true }: Props) {
   if (!rows.length) return <p className="py-4 text-sm text-slate-600">Tidak ada data untuk filter ini.</p>;
   const periods = [...new Map(rows.map((r) => [r.per_key, r.per_label])).entries()].sort((a, b) => a[0] - b[0]);
   const prodis = [...new Set(rows.map((r) => r.prodi))].sort();
@@ -44,6 +48,9 @@ export function OlapPivot({ rows, kategori, baris, caption, drillHref, legend }:
   // Heatmap pastel per kategori: makin banyak, makin pekat (opacity 10-45%).
   const heat = (n: number, kat: string) => (n ? { background: warna(kat, Number((0.1 + 0.35 * (n / max)).toFixed(2))) } : undefined);
   const columnTotal = (groupKey: string, kat: string) => rowItems.reduce((sum, r) => sum + cell(r.key, groupKey, kat).n, 0);
+  const groupTotal = (groupKey: string) => kategori.reduce((sum, k) => sum + columnTotal(groupKey, k), 0);
+  const grandTotal = rowItems.reduce((sum, r) => sum + rowTotal(r.key), 0);
+  const persen = (part: number, whole: number) => (whole ? `${Math.round((part / whole) * 100)}%` : "—");
 
   const header = (k: string) => legend?.[k]?.replace(/ \(.*\)$/, "") ?? kategoriLabel(k);
 
@@ -72,13 +79,18 @@ export function OlapPivot({ rows, kategori, baris, caption, drillHref, legend }:
             </tr>
           ))}
         </tbody>
-        <tfoot>
+        {showTotal ? <tfoot>
           <tr>
             <th scope="row">Total</th>
             {groups.map((g) => kategori.map((k) => <td key={`${g.key}-${k}`}>{columnTotal(g.key, k)}</td>))}
-            <td>{rowItems.reduce((sum, r) => sum + rowTotal(r.key), 0)}</td>
+            <td>{grandTotal}</td>
           </tr>
-        </tfoot>
+          <tr className="olap-pivot-pct">
+            <th scope="row">Persentase</th>
+            {groups.map((g) => kategori.map((k) => <td key={`${g.key}-${k}`}>{persen(columnTotal(g.key, k), groupTotal(g.key))}</td>))}
+            <td>{grandTotal ? "100%" : "—"}</td>
+          </tr>
+        </tfoot> : null}
       </table>
     </div>
   );
@@ -102,6 +114,10 @@ export function OlapColumns({ rows, kategori, title, labels }: { rows: PivotRow[
     values: kategori.map((k) => rows.filter((r) => r.per_key === key && r.kategori === k).reduce((s, r) => s + r.n, 0)),
   }));
   const { max, step, ticks } = skala(Math.max(1, ...groups.flatMap((g) => g.values)));
+  const persen = (n: number, values: number[]) => {
+    const total = values.reduce((sum, v) => sum + v, 0);
+    return kategori.length > 1 && total ? `${Math.round((n / total) * 100)}%` : null;
+  };
   return (
     <figure className="olap-cols" aria-label={title}>
       <figcaption>{kategori.map((k) => <span key={k}><i style={{ background: warna(k, 0.75) }} />{nama(k)}</span>)}</figcaption>
@@ -113,8 +129,8 @@ export function OlapColumns({ rows, kategori, title, labels }: { rows: PivotRow[
               {g.values.map((n, i) => (
                 <span key={kategori[i]} className="olap-col" tabIndex={n ? 0 : -1} aria-label={`${g.label}, ${nama(kategori[i])}: ${n}`}
                   style={{ height: `${(n / max) * 100}%`, background: warna(kategori[i], 0.75) }}>
-                  {n ? <b className="olap-col-value">{n}</b> : null}
-                  {n ? <span className="olap-tip" role="tooltip"><i style={{ background: warna(kategori[i], 0.75) }} />{nama(kategori[i])}<b>{n}</b></span> : null}
+                  {n ? <b className="olap-col-value">{n}{persen(n, g.values) ? <small>{persen(n, g.values)}</small> : null}</b> : null}
+                  {n ? <span className="olap-tip" role="tooltip"><i style={{ background: warna(kategori[i], 0.75) }} />{nama(kategori[i])}<b>{n}{persen(n, g.values) ? ` (${persen(n, g.values)})` : ""}</b></span> : null}
                 </span>
               ))}
               <span className="olap-cols-label">{g.label}</span>

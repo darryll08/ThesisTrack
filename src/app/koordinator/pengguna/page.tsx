@@ -7,7 +7,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
-export default async function PenggunaPage({ searchParams }: PageProps<"/admin/pengguna">) {
+export default async function PenggunaPage({ searchParams }: PageProps<"/koordinator/pengguna">) {
   await requireAdmin();
 
   const params = await searchParams;
@@ -42,7 +42,7 @@ export default async function PenggunaPage({ searchParams }: PageProps<"/admin/p
 
   return (
     <main className="space-y-8">
-      <PageHeader eyebrow="ADMINISTRASI SISTEM" title="Pengguna" />
+      <PageHeader eyebrow="KOORDINATOR" title="Pengguna" />
       {typeof params.message === "string" ? <p className="rounded bg-green-50 p-3 text-sm text-green-800">{params.message}</p> : null}
       {typeof params.error === "string" ? <p role="alert" className="rounded bg-red-50 p-3 text-sm text-red-800">{params.error}</p> : null}
       <section className="rounded-lg border border-slate-200 bg-white p-5">
@@ -64,7 +64,7 @@ export default async function PenggunaPage({ searchParams }: PageProps<"/admin/p
               {users.map((user) => (
                 <tr key={user.id} className="border-b border-slate-100 align-top">
                   <td className="p-2 font-medium">{user.nama}</td><td className="p-2">{user.email}</td><td className="p-2">{user.role}</td><td className="p-2">{user.nimNip ?? "—"}</td><td className="p-2">{user.prodi?.kode ?? "—"}</td><td className="p-2"><StatusBadge status={user.status} /></td>
-                  <td className="p-2"><div className="flex items-start gap-2"><Link href={`/admin/pengguna/${user.id}/edit`} className="rounded border border-slate-300 px-3 py-1.5">Edit</Link>{user.role === "ADMIN" ? <span className="rounded bg-slate-100 px-3 py-1.5 text-slate-600">Dilindungi</span> : <details><summary className="cursor-pointer rounded border border-slate-300 px-3 py-1.5">Status</summary><div className="mt-2 w-48 rounded border bg-white p-3 shadow"><p className="mb-2">Ubah status pengguna ini?</p><form action={togglePenggunaStatusAction}><input type="hidden" name="id" value={user.id} /><SubmitButton className="rounded bg-amber-600 px-3 py-1.5 text-white disabled:opacity-60">Konfirmasi</SubmitButton></form></div></details>}</div></td>
+                  <td className="p-2"><div className="flex items-start gap-2"><Link href={`/koordinator/pengguna/${user.id}/edit`} className="rounded border border-slate-300 px-3 py-1.5">Edit</Link>{user.role === "ADMIN" ? <span className="rounded bg-slate-100 px-3 py-1.5 text-slate-600">Dilindungi</span> : <details><summary className="cursor-pointer rounded border border-slate-300 px-3 py-1.5">Status</summary><div className="mt-2 w-48 rounded border bg-white p-3 shadow"><p className="mb-2">Ubah status pengguna ini?</p><form action={togglePenggunaStatusAction}><input type="hidden" name="id" value={user.id} /><SubmitButton className="rounded bg-amber-600 px-3 py-1.5 text-white disabled:opacity-60">Konfirmasi</SubmitButton></form></div></details>}</div></td>
                 </tr>
               ))}
             </tbody>

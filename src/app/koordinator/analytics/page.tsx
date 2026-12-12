@@ -1,24 +1,21 @@
 import Link from "next/link";
-import { TugasAkhirStatus } from "@prisma/client";
-import { OlapColumns, OlapPivot, kategoriLabel } from "@/components/koordinator/olap-pivot";
+import { OlapColumns, OlapPivot, kategoriLabel, warnaKategori } from "@/components/koordinator/olap-pivot";
 import { PageHeader } from "@/components/ui/page-header";
 import { requireRole } from "@/lib/auth";
 import { formatJakartaDate, formatJakartaDateTime } from "@/lib/date-display";
 import { dwRead } from "@/lib/dw/client";
 import {
-  DURASI, RISIKO, STATUS_REVIEW, bimbingan, bimbinganDetail, filterOptions, parseFilter, penyelesaian,
-  penyelesaianDetail, progres, progresDetail, type Filter,
+  DURASI, FREKUENSI, RISIKO, bimbingan, bimbinganDetail, filterOptions, parseFilter, penyelesaian,
+  penyelesaianDetail, performaDosen, progres, progresDetail, ringkasanTa, type Filter,
 } from "@/lib/dw/queries";
-import { prisma } from "@/lib/prisma";
 
-const KEYS = ["tahun", "semester", "prodi", "risiko", "review", "durasi"] as const;
+const KEYS = ["tahun", "semester", "prodi", "angkatan", "risiko", "frekuensi", "durasi"] as const;
 const fmt = (value: number | null | undefined, digits = 1) =>
   value === null || value === undefined ? "—" : value.toLocaleString("id-ID", { maximumFractionDigits: digits });
-const DURASI_LEGEND = {
-  "0-4 bulan": "Cepat (0-4 bulan)", "4-8 bulan": "Tepat waktu (4-8 bulan)",
-  "8-12 bulan": "Lambat (8-12 bulan)", PERLU_VERIFIKASI: "Perlu verifikasi (> 12 bulan)",
-};
 const pct = (part: number, whole: number) => (whole ? `${fmt((part / whole) * 100)}%` : "—");
+const DURASI_LEGEND = {
+  "1 semester": "Tepat waktu (1 semester)", "2 semester": "2 semester", GAGAL: "Gagal (3 semester atau lebih)", MASIH_BERJALAN: "Masih berjalan",
+};
 
 type Params = Record<string, string | string[] | undefined>;
 
@@ -38,7 +35,7 @@ function parseDrill(params: Params) {
   const perKey = Number(params.dper);
   const prodi = typeof params.dprodi === "string" && /^[A-Za-z0-9_-]{1,20}$/.test(params.dprodi) ? params.dprodi : null;
   const kat = typeof params.dkat === "string" ? params.dkat : "";
-  const allowed = dd === "dw1" ? RISIKO : dd === "dw2" ? STATUS_REVIEW : dd === "dw3" ? DURASI : null;
+  const allowed = dd === "dw1" ? RISIKO : dd === "dw2" ? FREKUENSI : dd === "dw3" ? DURASI : null;
   if (!allowed || !Number.isInteger(perKey) || !prodi || !(allowed as readonly string[]).includes(kat)) return null;
   return { dw: dd as "dw1" | "dw2" | "dw3", perKey, prodi, kategori: kat };
 }
@@ -47,13 +44,13 @@ async function loadWarehouse(f: Filter, drill: ReturnType<typeof parseDrill>) {
   const dw = dwRead();
   if (!dw) return { state: "unconfigured" as const };
   try {
-    const [options, dw1, dw2, dw3, detail] = await Promise.all([
-      filterOptions(dw), progres(dw, f), bimbingan(dw, f), penyelesaian(dw, f),
+    const [options, ringkas, dw1, dw2, dosen, dw3, detail] = await Promise.all([
+      filterOptions(dw), ringkasanTa(dw, f), progres(dw, f), bimbingan(dw, f), performaDosen(dw, f), penyelesaian(dw, f),
       drill?.dw === "dw1" ? progresDetail(dw, f, drill.perKey, drill.prodi, drill.kategori)
         : drill?.dw === "dw2" ? bimbinganDetail(dw, f, drill.perKey, drill.prodi, drill.kategori)
           : drill?.dw === "dw3" ? penyelesaianDetail(dw, f, drill.perKey, drill.prodi, drill.kategori) : null,
     ]);
-    return { state: "ready" as const, options, dw1, dw2, dw3, detail };
+    return { state: "ready" as const, options, ringkas, dw1, dw2, dosen, dw3, detail };
   } catch (error) {
     console.error("Dashboard DW gagal dibaca", error);
     return { state: "error" as const };
@@ -66,14 +63,6 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/koordi
   const f = parseFilter(params);
   const baris = "periode";
   const drill = parseDrill(params);
-
-  const items = await prisma.tugasAkhir.findMany({
-    where: { status: { in: [TugasAkhirStatus.ACTIVE, TugasAkhirStatus.COMPLETED] } },
-    select: { status: true },
-  });
-  const selesai = items.filter((item) => item.status === TugasAkhirStatus.COMPLETED).length;
-  const aktif = items.length - selesai;
-  const persenSelesai = items.length ? (selesai / items.length) * 100 : 0;
   const warehouse = await loadWarehouse(f, drill);
   const drillHref = (dd: string) => (perKey: number, prodi: string, kategori: string) =>
     `${hrefWith(params, { dd, dper: perKey, dprodi: prodi, dkat: kategori })}#${dd}`;
@@ -82,7 +71,79 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/koordi
 
   return <main className="mx-auto min-h-screen max-w-7xl space-y-6 p-6 sm:p-10">
     <PageHeader eyebrow="KOORDINATOR" title="Analisis Tugas Akhir" />
-    <section className="ta-card" aria-label="Ringkasan tugas akhir">
+
+    {warehouse.state === "unconfigured" ? <p role="status" className="rounded bg-amber-50 p-4 text-sm text-amber-900">Data riwayat belum tersedia.</p> : null}
+    {warehouse.state === "error" ? <p role="alert" className="rounded bg-red-50 p-4 text-sm text-red-800">Data riwayat gagal dimuat.</p> : null}
+
+    {warehouse.state === "ready" ? <>
+      <section className="olap-panel">
+        <div className="olap-panel-head">
+          <div className="section-title"><p className="eyebrow">DATA</p><h2>Filter</h2></div>
+          <p className="text-sm text-slate-600">
+            {warehouse.options.refresh ? <>Data terakhir diperbarui {formatJakartaDateTime(warehouse.options.refresh.finished_at)}</> : "Belum ada data."}
+          </p>
+        </div>
+        <form className="olap-filter" method="get">
+          <label>Tahun akademik<select name="tahun" defaultValue={f.tahun ?? ""}><option value="">Semua</option>{warehouse.options.tahun.map((t) => <option key={t} value={t}>{t}/{t + 1}</option>)}</select></label>
+          <label>Semester<select name="semester" defaultValue={f.semester ?? ""}><option value="">Semua</option><option value="1">Ganjil</option><option value="2">Genap</option></select></label>
+          <label>Prodi<select name="prodi" defaultValue={f.prodi ?? ""}><option value="">Semua</option>{warehouse.options.prodi.map((p) => <option key={p} value={p}>{p}</option>)}</select></label>
+          <label>Angkatan<select name="angkatan" defaultValue={f.angkatan ?? ""}><option value="">Semua</option>{warehouse.options.angkatan.map((a) => <option key={a} value={a}>{a}</option>)}</select></label>
+          {(["risiko", "frekuensi", "durasi"] as const).map((k) => typeof params[k] === "string" && params[k] ? <input key={k} type="hidden" name={k} value={params[k] as string} /> : null)}
+          <div className="olap-filter-actions"><button className="rounded bg-blue-700 px-4 py-2 text-white">Terapkan</button><Link href="/koordinator/analytics" className="rounded border border-slate-300 px-4 py-2">Reset</Link></div>
+        </form>
+      </section>
+
+      <Ringkasan data={warehouse.ringkas} />
+
+      <section id="dw1" className="olap-panel">
+        <div className="section-title"><p className="eyebrow">PROGRES DAN RISIKO</p><h2>Risiko Keterlambatan per {perLabel}</h2></div>
+        <SectionFilter params={params} name="risiko" label="Risiko" anchor="dw1" value={f.risiko} options={RISIKO} />
+        <OlapColumns rows={warehouse.dw1.pivot} kategori={warehouse.dw1.kategori} title="Jumlah TA per tingkat risiko" />
+        {/* Satu TA aktif muncul di setiap semester yang dilaluinya, jadi total lintas semester tidak dijumlahkan. */}
+        <OlapPivot rows={warehouse.dw1.pivot} kategori={warehouse.dw1.kategori} baris={baris} caption="Distribusi risiko per prodi dan periode"
+          drillHref={drillHref("dw1")} showTotal={new Set(warehouse.dw1.pivot.map((r) => r.per_key)).size === 1} />
+        {drill?.dw === "dw1" && warehouse.detail ? <DrillPanel title={`${drill.prodi} · ${kategoriLabel(drill.kategori)}`} close={closeDrill("dw1")}
+          head={["NIM", "Mahasiswa", "Angkatan", "Periode", "Status TA", "Progres", "Hari tanpa aktivitas"]}
+          rows={(warehouse.detail as Awaited<ReturnType<typeof progresDetail>>).map((r) => [r.nim ?? "—", r.nama, String(r.angkatan ?? "—"), r.periode, r.status, `${fmt(r.persen_progres)}%`, fmt(r.hari_tanpa_aktivitas, 0)])} /> : null}
+      </section>
+
+      <section id="dw2" className="olap-panel">
+        <div className="section-title"><p className="eyebrow">BIMBINGAN</p><h2>Intensitas Bimbingan per {perLabel}</h2></div>
+        <SectionFilter params={params} name="frekuensi" label="Banyak bimbingan" anchor="dw2" value={f.frekuensi} options={FREKUENSI} />
+        <OlapColumns rows={warehouse.dw2.pivot} kategori={warehouse.dw2.kategori} title="Jumlah mahasiswa menurut banyak bimbingan" />
+        <OlapPivot rows={warehouse.dw2.pivot} kategori={warehouse.dw2.kategori} baris={baris} caption="Jumlah mahasiswa per prodi, periode, dan banyak bimbingan" drillHref={drillHref("dw2")} />
+        <TotalBimbingan rows={warehouse.dw2.total} />
+        {drill?.dw === "dw2" && warehouse.detail ? <DrillPanel title={`${drill.prodi} · ${kategoriLabel(drill.kategori)}`} close={closeDrill("dw2")}
+          head={["NIM", "Mahasiswa", "Angkatan", "Dosen pembimbing", "Jumlah bimbingan"]}
+          rows={(warehouse.detail as Awaited<ReturnType<typeof bimbinganDetail>>).map((r) => [r.nim ?? "—", r.nama, String(r.angkatan ?? "—"), r.dosen, String(r.jumlah)])} /> : null}
+      </section>
+
+      <section id="dosen" className="olap-panel">
+        <div className="section-title"><p className="eyebrow">DOSEN</p><h2>Performa Dosen</h2></div>
+        {warehouse.dosen.length ? <div className="overflow-x-auto"><table className="olap-table w-full">
+          <thead><tr><th>Dosen</th><th>Mahasiswa dibimbing</th><th>Bimbingan</th><th>Diminta revisi</th><th>Rata-rata lama review (jam)</th></tr></thead>
+          <tbody>{warehouse.dosen.map((d) => <tr key={d.nama_dosen}><th scope="row">{d.nama_dosen}</th><td>{d.mahasiswa}</td><td>{d.bimbingan}</td><td>{d.revisi} ({pct(d.revisi, d.bimbingan)})</td><td>{fmt(d.jam)}</td></tr>)}</tbody>
+        </table></div> : <p className="text-sm text-slate-600">Tidak ada data untuk filter ini.</p>}
+      </section>
+
+      <section id="dw3" className="olap-panel">
+        <div className="section-title"><p className="eyebrow">PENYELESAIAN</p><h2>Lama Penyelesaian TA per {perLabel} Mulai</h2></div>
+        <SectionFilter params={params} name="durasi" label="Lama pengerjaan" anchor="dw3" value={f.durasi} options={DURASI} labels={DURASI_LEGEND} />
+        <StatusBar rows={warehouse.dw3.pivot} kategori={warehouse.dw3.kategori} labels={DURASI_LEGEND} />
+        <OlapColumns rows={warehouse.dw3.pivot} kategori={warehouse.dw3.kategori} title="Jumlah TA menurut lama pengerjaan" labels={DURASI_LEGEND} />
+        <OlapPivot rows={warehouse.dw3.pivot} kategori={warehouse.dw3.kategori} baris={baris} caption="Lama penyelesaian per prodi dan semester mulai" drillHref={drillHref("dw3")} legend={DURASI_LEGEND} />
+        {drill?.dw === "dw3" && warehouse.detail ? <DrillPanel title={`${drill.prodi} · ${DURASI_LEGEND[drill.kategori as keyof typeof DURASI_LEGEND]}`} close={closeDrill("dw3")}
+          head={["NIM", "Mahasiswa", "Angkatan", "Mulai", "Selesai", "Lama (semester)"]}
+          rows={(warehouse.detail as Awaited<ReturnType<typeof penyelesaianDetail>>).map((r) => [r.nim ?? "—", r.nama, String(r.angkatan ?? "—"), formatJakartaDate(r.tanggal_mulai), r.tanggal_selesai ? formatJakartaDate(r.tanggal_selesai) : "—", String(r.durasi_semester)])} /> : null}
+      </section>
+    </> : null}
+  </main>;
+}
+
+function Ringkasan({ data }: { data: Awaited<ReturnType<typeof ringkasanTa>> }) {
+  const persenSelesai = data.total ? (data.selesai / data.total) * 100 : 0;
+  return <section className="ta-summary" aria-label="Ringkasan tugas akhir">
+    <div className="ta-card">
       <div className="ta-donut-wrap">
         <svg viewBox="0 0 42 42" className="ta-donut" aria-hidden="true">
           <circle cx="21" cy="21" r="15.915" className="ta-donut-aktif" />
@@ -92,102 +153,54 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/koordi
       </div>
       <div className="ta-card-body">
         <p className="ta-card-title">Tugas akhir</p>
-        <p className="ta-card-number">{items.length}</p>
-        <p className="ta-legend"><span><i className="is-selesai" />Selesai <b>{selesai}</b></span><span><i className="is-aktif" />Sedang dikerjakan <b>{aktif}</b></span></p>
+        <p className="ta-card-number">{data.total}</p>
+        <p className="ta-legend"><span><i className="is-selesai" />Selesai <b>{data.selesai}</b></span><span><i className="is-aktif" />Belum selesai <b>{data.total - data.selesai}</b></span></p>
       </div>
-    </section>
+    </div>
+    <Bars title="Per prodi" rows={data.perProdi} total={data.total} />
+    <Bars title="Per angkatan" rows={data.perAngkatan} total={data.total} />
+  </section>;
+}
 
-    {warehouse.state === "unconfigured" ? <p role="status" className="rounded bg-amber-50 p-4 text-sm text-amber-900">Data riwayat belum tersedia.</p> : null}
-    {warehouse.state === "error" ? <p role="alert" className="rounded bg-red-50 p-4 text-sm text-red-800">Data riwayat gagal dimuat.</p> : null}
+function Bars({ title, rows, total }: { title: string; rows: { label: string; n: number }[]; total: number }) {
+  const max = Math.max(1, ...rows.map((r) => r.n));
+  return <div className="ta-bars">
+    <p className="ta-card-title">{title}</p>
+    {rows.map((r) => <div key={r.label} className="ta-bar-row">
+      <span>{r.label}</span>
+      <span className="ta-bar-track"><i style={{ width: `${(r.n / max) * 100}%` }} /></span>
+      <b>{r.n} <small>({pct(r.n, total)})</small></b>
+    </div>)}
+    {!rows.length ? <p className="text-sm text-slate-600">Tidak ada data.</p> : null}
+  </div>;
+}
 
-    {warehouse.state === "ready" ? <>
-      <section className="olap-panel">
-        <div className="section-title"><p className="eyebrow">DATA</p><h2>Pilih Periode dan Prodi</h2></div>
-        <p className="text-sm text-slate-600">
-          {warehouse.options.refresh
-            ? <>Data per {formatJakartaDateTime(warehouse.options.refresh.finished_at)}</>
-            : "Belum ada data."}
-        </p>
-        <form className="olap-filter" method="get">
-          <label>Tahun akademik<select name="tahun" defaultValue={f.tahun ?? ""}><option value="">Semua</option>{warehouse.options.tahun.map((t) => <option key={t} value={t}>{t}/{t + 1}</option>)}</select></label>
-          <label>Semester<select name="semester" defaultValue={f.semester ?? ""}><option value="">Semua</option><option value="1">Ganjil</option><option value="2">Genap</option></select></label>
-          <label>Prodi<select name="prodi" defaultValue={f.prodi ?? ""}><option value="">Semua</option>{warehouse.options.prodi.map((p) => <option key={p} value={p}>{p}</option>)}</select></label>
-          {(["risiko", "review", "durasi"] as const).map((k) => typeof params[k] === "string" && params[k] ? <input key={k} type="hidden" name={k} value={params[k] as string} /> : null)}
-          <div className="olap-filter-actions"><button className="rounded bg-blue-700 px-4 py-2 text-white">Terapkan</button><Link href="/koordinator/analytics" className="rounded border border-slate-300 px-4 py-2">Reset</Link></div>
-        </form>
-      </section>
+/** Status semua TA dalam satu bar: proporsi tiap kategori lama pengerjaan. */
+function StatusBar({ rows, kategori, labels }: { rows: { kategori: string; n: number }[]; kategori: string[]; labels: Record<string, string> }) {
+  const total = rows.reduce((sum, r) => sum + r.n, 0);
+  if (!total) return null;
+  const parts = kategori.map((k) => ({ k, n: rows.filter((r) => r.kategori === k).reduce((sum, r) => sum + r.n, 0) })).filter((p) => p.n);
+  return <div className="status-bar" aria-label={`Status ${total} TA`}>
+    <p className="ta-card-title">Status {total} TA</p>
+    <div className="status-bar-track">{parts.map((p) => <span key={p.k} style={{ flexGrow: p.n, background: warnaKategori(p.k, 0.75) }} title={`${labels[p.k] ?? p.k}: ${p.n}`}>{p.n}</span>)}</div>
+    <div className="status-bar-pct">{parts.map((p) => <span key={p.k} style={{ flexGrow: p.n }}>{pct(p.n, total)}</span>)}</div>
+  </div>;
+}
 
-      <section id="dw1" className="olap-panel">
-        <div className="section-title"><p className="eyebrow">PROGRES DAN RISIKO</p><h2>Risiko Keterlambatan per {perLabel}</h2></div>
-        <SectionFilter params={params} name="risiko" label="Risiko" anchor="dw1" value={f.risiko} options={RISIKO} />
-        <OlapColumns rows={warehouse.dw1.pivot} kategori={warehouse.dw1.kategori} title="Jumlah TA per tingkat risiko" />
-        <OlapPivot rows={warehouse.dw1.pivot} kategori={warehouse.dw1.kategori} baris={baris} caption="Distribusi risiko per prodi dan periode" drillHref={drillHref("dw1")} />
-        <div className="olap-grid">
-          <table className="olap-table"><caption>Ringkasan per {perLabel.toLowerCase()}</caption>
-            <thead><tr><th>{perLabel}</th><th title="Jumlah TA berstatus ACTIVE pada akhir periode">TA aktif</th><th title="TA aktif yang tidak ada aktivitas 30 hari atau lebih">Risiko tinggi</th><th>% risiko tinggi</th><th title="Rata-rata persentase item roadmap yang sudah selesai">Rata-rata progres roadmap</th></tr></thead>
-            <tbody>{warehouse.dw1.ringkas.map((r) => <tr key={r.per_key}><th scope="row">{r.per_label}</th><td>{r.aktif}</td><td>{r.tinggi}</td><td>{pct(r.tinggi, r.aktif)}</td><td>{r.rata_progres === null ? "—" : `${fmt(r.rata_progres)}%`}</td></tr>)}</tbody>
-          </table>
-          {!f.risiko && warehouse.dw1.pivot.length ? (() => {
-            const latest = Math.max(...warehouse.dw1.pivot.map((r) => r.per_key));
-            const rowsLatest = warehouse.dw1.pivot.filter((r) => r.per_key === latest);
-            return <table className="olap-table"><caption>Risiko tinggi per prodi, {rowsLatest[0].per_label}</caption>
-              <thead><tr><th>Prodi</th><th>TA aktif</th><th>Risiko tinggi</th><th>% risiko tinggi</th></tr></thead>
-              <tbody>{[...new Set(rowsLatest.map((r) => r.prodi))].sort().map((prodi) => {
-                const rows = rowsLatest.filter((r) => r.prodi === prodi);
-                const total = rows.reduce((sum, r) => sum + r.n, 0);
-                const tinggi = rows.filter((r) => r.kategori === "TINGGI").reduce((sum, r) => sum + r.n, 0);
-                return <tr key={prodi}><th scope="row">{prodi}</th><td>{total}</td><td>{tinggi}</td><td>{pct(tinggi, total)}</td></tr>;
-              })}</tbody>
-            </table>;
-          })() : null}
-        </div>
-        {drill?.dw === "dw1" && warehouse.detail ? <DrillPanel title={`${drill.prodi} · ${kategoriLabel(drill.kategori)}`} close={closeDrill("dw1")}
-          head={["NIM", "Mahasiswa", "Periode", "Status TA", "Progres", "Hari tanpa aktivitas"]}
-          rows={(warehouse.detail as Awaited<ReturnType<typeof progresDetail>>).map((r) => [r.nim ?? "—", r.nama, r.periode, r.status, `${fmt(r.persen_progres)}%`, fmt(r.hari_tanpa_aktivitas, 0)])} /> : null}
-      </section>
-
-      <section id="dw2" className="olap-panel">
-        <div className="section-title"><p className="eyebrow">BIMBINGAN</p><h2>Pengajuan Bimbingan per {perLabel}</h2></div>
-        <SectionFilter params={params} name="review" label="Status bimbingan" anchor="dw2" value={f.review} options={STATUS_REVIEW} />
-        <OlapColumns rows={warehouse.dw2.pivot} kategori={warehouse.dw2.kategori} title="Jumlah pengajuan bimbingan per status" />
-        <OlapPivot rows={warehouse.dw2.pivot} kategori={warehouse.dw2.kategori} baris={baris} caption="Pengajuan bimbingan per prodi, periode, dan status review" drillHref={drillHref("dw2")} />
-        <div className="olap-grid">
-          <table className="olap-table"><caption>Ringkasan bimbingan per {perLabel.toLowerCase()}</caption>
-            <thead><tr><th>{perLabel}</th><th>Jumlah pengajuan</th><th>Sudah direview</th><th title="Dari pengajuan yang sudah direview">% diminta revisi</th><th title="Rata-rata jam dari mahasiswa mengajukan sampai dosen mereview">Rata-rata lama review (jam)</th></tr></thead>
-            <tbody>{warehouse.dw2.ringkas.map((r) => <tr key={r.per_key}><th scope="row">{r.per_label}</th><td>{r.pengajuan}</td><td>{r.review}</td><td>{pct(r.revisi, r.review)}</td><td>{fmt(r.jam)}</td></tr>)}</tbody>
-          </table>
-          <table className="olap-table"><caption>Review per dosen</caption>
-            <thead><tr><th>Dosen</th><th>Jumlah review</th><th>% diminta revisi</th><th title="Rata-rata jam dari mahasiswa mengajukan sampai dosen mereview">Rata-rata lama review (jam)</th></tr></thead>
-            <tbody>{warehouse.dw2.dosen.map((d) => <tr key={`${d.nama_dosen}-${d.nip}`}><th scope="row">{d.nama_dosen}</th><td>{d.review}</td><td>{pct(d.revisi, d.review)}</td><td>{fmt(d.jam)}</td></tr>)}</tbody>
-          </table>
-        </div>
-        {drill?.dw === "dw2" && warehouse.detail ? <DrillPanel title={`${drill.prodi} · ${kategoriLabel(drill.kategori)}`} close={closeDrill("dw2")}
-          head={["NIM", "Mahasiswa", "Dosen", "Jumlah", "Rata-rata lama review (jam)"]}
-          rows={(warehouse.detail as Awaited<ReturnType<typeof bimbinganDetail>>).map((r) => [r.nim ?? "—", r.nama, r.nama_dosen, String(r.jumlah), fmt(r.jam)])} /> : null}
-      </section>
-
-      <section id="dw3" className="olap-panel">
-        <div className="section-title"><p className="eyebrow">PENYELESAIAN</p><h2>TA Selesai per {perLabel}</h2></div>
-        <SectionFilter params={params} name="durasi" label="Lama pengerjaan" anchor="dw3" value={f.durasi} options={DURASI} labels={DURASI_LEGEND} />
-        <OlapColumns rows={warehouse.dw3.pivot} kategori={warehouse.dw3.kategori} title="Jumlah TA selesai per lama pengerjaan" labels={DURASI_LEGEND} />
-        <OlapPivot rows={warehouse.dw3.pivot} kategori={warehouse.dw3.kategori} baris={baris} caption="Penyelesaian per prodi, periode selesai, dan lama pengerjaan" drillHref={drillHref("dw3")} legend={DURASI_LEGEND} />
-        <p className="olap-note">Belum selesai: <strong>{warehouse.dw3.belumSelesai}</strong> TA</p>
-        <div className="olap-grid">
-          <table className="olap-table"><caption>Ringkasan TA selesai per {perLabel.toLowerCase()}</caption>
-            <thead><tr><th>{perLabel}</th><th>TA selesai</th><th>Rata-rata lama (hari)</th><th>Rata-rata lama (bulan)</th></tr></thead>
-            <tbody>{warehouse.dw3.ringkas.map((r) => <tr key={r.per_key}><th scope="row">{r.per_label}</th><td>{r.selesai}</td><td>{fmt(r.rata_hari, 0)}</td><td>{fmt(r.rata_bulan)}</td></tr>)}</tbody>
-          </table>
-          <table className="olap-table"><caption>Persentase selesai menurut semester mulai TA</caption>
-            <thead><tr><th>Semester mulai</th><th title="Semua TA yang mulai di semester ini">Jumlah TA</th><th>Sudah selesai</th><th>% selesai</th></tr></thead>
-            <tbody>{warehouse.dw3.kohort.map((k) => <tr key={k.kohort}><th scope="row">{k.kohort}</th><td>{k.total}</td><td>{k.selesai}</td><td>{pct(k.selesai, k.total)}</td></tr>)}</tbody>
-          </table>
-        </div>
-        {drill?.dw === "dw3" && warehouse.detail ? <DrillPanel title={`${drill.prodi} · ${kategoriLabel(drill.kategori)}`} close={closeDrill("dw3")}
-          head={["NIM", "Mahasiswa", "Mulai", "Selesai", "Durasi (hari)", "Durasi (bulan)"]}
-          rows={(warehouse.detail as Awaited<ReturnType<typeof penyelesaianDetail>>).map((r) => [r.nim ?? "—", r.nama, formatJakartaDate(r.tanggal_mulai), r.tanggal_selesai ? formatJakartaDate(r.tanggal_selesai) : "—", fmt(r.durasi_hari, 0), fmt(r.durasi_bulan)])} /> : null}
-      </section>
-    </> : null}
-  </main>;
+/** Total bimbingan terlaksana per periode × prodi, dengan persentase terhadap total periode. */
+function TotalBimbingan({ rows }: { rows: { per_key: number; per_label: string; prodi: string; n: number }[] }) {
+  if (!rows.length) return null;
+  const periods = [...new Map(rows.map((r) => [r.per_key, r.per_label])).entries()].sort((a, b) => a[0] - b[0]);
+  const prodis = [...new Set(rows.map((r) => r.prodi))].sort();
+  const value = (key: number, prodi: string) => rows.find((r) => r.per_key === key && r.prodi === prodi)?.n ?? 0;
+  return <div className="overflow-x-auto"><table className="olap-pivot w-full text-sm">
+    <caption className="olap-table-caption">Jumlah bimbingan per prodi</caption>
+    <thead><tr><th scope="col">Periode</th>{prodis.map((p) => <th key={p} scope="col">{p}</th>)}<th scope="col">Total</th></tr></thead>
+    <tbody>{periods.map(([key, label]) => {
+      const total = prodis.reduce((sum, p) => sum + value(key, p), 0);
+      return <tr key={key}><th scope="row">{label}</th>{prodis.map((p) => <td key={p}>{value(key, p)} <small className="text-slate-500">({pct(value(key, p), total)})</small></td>)}<td className="font-semibold">{total}</td></tr>;
+    })}</tbody>
+  </table></div>;
 }
 
 function DrillPanel({ title, close, head, rows }: { title: string; close: string; head: string[]; rows: string[][] }) {
@@ -210,4 +223,3 @@ function SectionFilter({ params, name, label, anchor, value, options, labels }: 
     <button className="rounded border border-slate-300 px-3 py-1.5">Terapkan</button>
   </form>;
 }
-

@@ -126,7 +126,7 @@ export async function createPenggunaAction(
     return { success: false, message: "Pengguna gagal dibuat." };
   }
 
-  revalidatePath("/admin/pengguna");
+  revalidatePath("/koordinator/pengguna");
   return { success: true, message: "Pengguna berhasil dibuat." };
 }
 
@@ -211,8 +211,8 @@ export async function updatePenggunaAction(
     return { success: false, message: "Pengguna gagal diperbarui." };
   }
 
-  revalidatePath("/admin/pengguna");
-  redirect("/admin/pengguna?message=Pengguna%20berhasil%20diperbarui");
+  revalidatePath("/koordinator/pengguna");
+  redirect("/koordinator/pengguna?message=Pengguna%20berhasil%20diperbarui");
 }
 
 export async function togglePenggunaStatusAction(formData: FormData) {
@@ -251,8 +251,8 @@ export async function togglePenggunaStatusAction(formData: FormData) {
       error instanceof PenggunaError
         ? error.message
         : "Status pengguna gagal diubah";
-    redirect(`/admin/pengguna?error=${encodeURIComponent(message)}`);
+    redirect(`/koordinator/pengguna?error=${encodeURIComponent(message)}`);
   }
-  revalidatePath("/admin/pengguna");
-  redirect("/admin/pengguna?message=Status%20pengguna%20berhasil%20diubah");
+  revalidatePath("/koordinator/pengguna");
+  redirect("/koordinator/pengguna?message=Status%20pengguna%20berhasil%20diubah");
 }

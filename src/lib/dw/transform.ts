@@ -3,7 +3,6 @@ import { jakartaCalendarDate } from "../jakarta-date.ts";
 import { deriveRisk } from "../phase5.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-export const HARI_PER_BULAN = 365.25 / 12; // 30,44 (Laporan 4.3b)
 
 /**
  * semester_key format TTTTS (kalender Jakarta): TTTT = tahun awal tahun akademik,
@@ -59,16 +58,26 @@ export function durasiHari(tanggalMulai: Date, tanggalSelesai: Date) {
   return Math.round((tanggalSelesai.getTime() - tanggalMulai.getTime()) / DAY_MS);
 }
 
-export function durasiBulan(hari: number) {
-  return Math.round((hari / HARI_PER_BULAN) * 100) / 100;
+/** Jumlah semester yang dilalui, inklusif: mulai dan selesai di semester yang sama = 1. */
+export function jumlahSemester(mulaiKey: number, sampaiKey: number) {
+  const index = (key: number) => Math.floor(key / 10) * 2 + (key % 10) - 1;
+  return Math.max(1, index(sampaiKey) - index(mulaiKey) + 1);
 }
 
-/** Laporan 4.3c: bawah inklusif, atas eksklusif, 12 bulan inklusif; > 12 bulan ditahan untuk verifikasi. */
-export function kategoriDurasi(bulan: number) {
-  if (bulan < 4) return "0-4 bulan";
-  if (bulan < 8) return "4-8 bulan";
-  if (bulan <= 12) return "8-12 bulan";
-  return "PERLU_VERIFIKASI";
+/** Revisi dosen: 1 semester, 2 semester, GAGAL (>= 3 semester, selesai atau belum), MASIH_BERJALAN (belum selesai, <= 2 semester). */
+export function kategoriDurasi(semester: number, selesai: boolean) {
+  if (semester >= 3) return "GAGAL";
+  if (!selesai) return "MASIH_BERJALAN";
+  return semester === 1 ? "1 semester" : "2 semester";
+}
+
+/**
+ * Angkatan dari NIM berpola PPPYY#### (3 digit kode fakultas/prodi, 2 digit tahun masuk).
+ * shortcut: pola NIM diasumsikan sama untuk semua prodi; sesuaikan bila format NIM asli berbeda.
+ */
+export function angkatanDariNim(nim: string | null) {
+  const match = nim?.match(/^\d{3}(\d{2})\d{3,}$/);
+  return match ? 2000 + Number(match[1]) : null;
 }
 
 /**

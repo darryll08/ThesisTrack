@@ -336,6 +336,22 @@ a[aria-current] .nav-icon { border-color: #ffffff40; background: #ffffff12; colo
 .olap-pivot th, .olap-pivot td { border: 1px solid #dde2e0; padding: 6px 10px; text-align: center; }
 .olap-pivot tbody th, .olap-pivot tfoot th { text-align: left; }
 .olap-pivot tfoot { font-weight: 700; background: #f4f5f1; }
+.olap-pivot tfoot .olap-pivot-pct { color: #51616a; font-weight: 500; }
+.olap-table-caption { margin-bottom: 6px; color: #4c606b; font-size: 12px; font-weight: 700; text-align: left; }
+.olap-panel-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 8px; }
+.status-bar { display: grid; gap: 6px; }
+.status-bar-track { display: flex; height: 30px; overflow: hidden; border-radius: 4px; }
+.status-bar-track span { display: grid; place-items: center; min-width: 28px; color: #172a3a; font-size: 12px; font-weight: 600; font-variant-numeric: lining-nums tabular-nums; }
+.status-bar-pct { display: flex; color: #6b777e; font-size: 11px; }
+.status-bar-pct span { min-width: 28px; text-align: center; }
+.ta-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 16px; }
+.ta-summary .ta-card { width: auto; }
+.ta-bars { display: grid; align-content: start; gap: 9px; padding: 20px 24px; border: 1px solid #d9dfdd; border-radius: 6px; background: #fff; }
+.ta-bar-row { display: grid; grid-template-columns: 48px 1fr auto; align-items: center; gap: 10px; color: #34444e; font-size: 13px; font-variant-numeric: lining-nums tabular-nums; }
+.ta-bar-track { height: 10px; border-radius: 3px; background: #eef1ef; }
+.ta-bar-track i { display: block; height: 100%; border-radius: 3px; background: hsl(205 55% 62% / .75); }
+.ta-bar-row b { color: #163c54; font-weight: 600; white-space: nowrap; }
+.ta-bar-row small { color: #6b777e; font-weight: 500; }
 .app-content .olap-pivot td { padding: 8px 10px; vertical-align: middle; font-variant-numeric: tabular-nums; }
 .app-content .olap-pivot td a { min-height: 0; display: inline-flex; align-items: flex-start; gap: 1px; color: #2f2766; font-weight: 700; text-decoration: none; }
 .app-content .olap-pivot td a svg { margin-top: 1px; opacity: .45; }
@@ -352,14 +368,15 @@ a[aria-current] .nav-icon { border-color: #ffffff40; background: #ffffff12; colo
 .olap-cols figcaption, .olap-legend { display: flex; flex-wrap: wrap; gap: 14px; color: #4c606b; font-size: 12px; }
 .olap-legend { margin-bottom: 10px; }
 .olap-cols figcaption i, .olap-legend i, .olap-tip i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; }
-.olap-cols-plot { display: grid; grid-template-columns: 34px 1fr; height: 240px; padding: 16px 0 30px; }
+.olap-cols-plot { display: grid; grid-template-columns: 34px 1fr; height: 260px; padding: 28px 0 30px; }
 .olap-cols-y { position: relative; }
 .olap-cols-y span { position: absolute; right: 8px; color: #6b777e; font-size: 11px; font-variant-numeric: tabular-nums; transform: translateY(50%); }
 .olap-cols-area { position: relative; display: flex; align-items: flex-end; justify-content: space-around; gap: 8px; border-bottom: 1px solid #c9d0d3; background-image: linear-gradient(to top, #e6e9e8 1px, transparent 1px); background-position: left bottom; }
 .olap-cols-group { position: relative; display: flex; align-items: flex-end; gap: 4px; height: 100%; }
 .olap-col { position: relative; width: clamp(12px, 2.4vw, 26px); min-height: 0; border-radius: 3px 3px 0 0; outline: none; transition: filter 120ms ease; }
 .olap-col:hover, .olap-col:focus-visible { filter: brightness(.9) saturate(1.2); }
-.olap-col-value { position: absolute; bottom: 100%; left: 50%; padding-bottom: 2px; color: #34444e; font-size: 10px; font-weight: 600; transform: translateX(-50%); }
+.olap-col-value { position: absolute; bottom: 100%; left: 50%; display: grid; justify-items: center; padding-bottom: 2px; color: #34444e; font-size: 10px; font-weight: 600; line-height: 1.15; transform: translateX(-50%); }
+.olap-col-value small { color: #6b777e; font-size: 9px; font-weight: 500; }
 .olap-cols-label { position: absolute; top: calc(100% + 8px); left: 50%; color: #51616a; font-size: 11px; white-space: nowrap; transform: translateX(-50%); }
 .olap-tip { position: absolute; z-index: 5; bottom: calc(100% + 18px); left: 50%; display: none; align-items: center; gap: 6px; padding: 5px 9px; border: 1px solid #dfe3e1; border-radius: 6px; background: #fff; box-shadow: 0 4px 12px #17293a14; color: #34444e; font-size: 12px; white-space: nowrap; transform: translateX(-50%); pointer-events: none; }
 .olap-tip i { margin-right: 0; }

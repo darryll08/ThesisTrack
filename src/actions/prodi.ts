@@ -43,7 +43,7 @@ export async function createProdiAction(
     return { success: false, message: "Program Studi gagal dibuat." };
   }
 
-  revalidatePath("/admin/prodi");
+  revalidatePath("/koordinator/prodi");
   return { success: true, message: "Program Studi berhasil dibuat." };
 }
 
@@ -65,15 +65,15 @@ export async function updateProdiAction(
     return { success: false, message: "Program Studi gagal diperbarui." };
   }
 
-  revalidatePath("/admin/prodi");
-  redirect("/admin/prodi?message=Program%20Studi%20berhasil%20diperbarui");
+  revalidatePath("/koordinator/prodi");
+  redirect("/koordinator/prodi?message=Program%20Studi%20berhasil%20diperbarui");
 }
 
 export async function toggleProdiStatusAction(formData: FormData) {
   await requireAdmin();
   const id = String(formData.get("id") ?? "");
   const prodi = await prisma.prodi.findUnique({ where: { id }, select: { status: true } });
-  if (!prodi) redirect("/admin/prodi?error=Program%20Studi%20tidak%20ditemukan");
+  if (!prodi) redirect("/koordinator/prodi?error=Program%20Studi%20tidak%20ditemukan");
 
   await prisma.prodi.update({
     where: { id },
@@ -84,8 +84,8 @@ export async function toggleProdiStatusAction(formData: FormData) {
           : StatusAktif.ACTIVE,
     },
   });
-  revalidatePath("/admin/prodi");
-  redirect("/admin/prodi?message=Status%20Program%20Studi%20berhasil%20diubah");
+  revalidatePath("/koordinator/prodi");
+  redirect("/koordinator/prodi?message=Status%20Program%20Studi%20berhasil%20diubah");
 }
 
 export async function deleteProdiAction(formData: FormData) {
@@ -105,13 +105,13 @@ export async function deleteProdiAction(formData: FormData) {
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     );
   } catch {
-    redirect("/admin/prodi?error=Program%20Studi%20tidak%20dapat%20dihapus");
+    redirect("/koordinator/prodi?error=Program%20Studi%20tidak%20dapat%20dihapus");
   }
 
   if (!deleted) {
-    redirect("/admin/prodi?error=Program%20Studi%20masih%20digunakan.%20Nonaktifkan%20sebagai%20alternatif");
+    redirect("/koordinator/prodi?error=Program%20Studi%20masih%20digunakan.%20Nonaktifkan%20sebagai%20alternatif");
   }
 
-  revalidatePath("/admin/prodi");
-  redirect("/admin/prodi?message=Program%20Studi%20berhasil%20dihapus");
+  revalidatePath("/koordinator/prodi");
+  redirect("/koordinator/prodi?message=Program%20Studi%20berhasil%20dihapus");
 }

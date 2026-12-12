@@ -59,7 +59,7 @@ export function PenggunaForm({ user, prodis }: PenggunaFormProps) {
           <option value="MAHASISWA">Mahasiswa</option>
           <option value="DOSEN">Dosen</option>
           <option value="KOORDINATOR">Koordinator</option>
-          <option value="ADMIN">Admin</option>
+          {protectedAdmin ? <option value="ADMIN">Admin</option> : null}
         </select>
         <Errors errors={state.errors?.role} />
       </div>

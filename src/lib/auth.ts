@@ -30,10 +30,13 @@ export async function requireAuthenticatedUser() {
 export async function requireRole(role: PenggunaRole) {
   const user = await requireAuthenticatedUser();
   if (user.mustChangePassword) redirect("/change-password");
-  if (user.role !== role) redirect(roleHome[user.role]);
+  // Admin digabung ke koordinator; akun ADMIN lama diperlakukan sebagai koordinator.
+  const effective = user.role === "ADMIN" ? "KOORDINATOR" : user.role;
+  if (effective !== role) redirect(roleHome[user.role]);
   return user;
 }
 
+/** Pengelolaan pengguna, prodi, dan ruangan sekarang dipegang koordinator. */
 export function requireAdmin() {
-  return requireRole("ADMIN");
+  return requireRole("KOORDINATOR");
 }

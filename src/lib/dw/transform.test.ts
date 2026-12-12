@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { akhirSemester, durasiBulan, durasiHari, jamRespons, kategoriDurasi, kategoriRisiko, semesterKey, semesterSebelumnya, statusPadaTanggal } from "./transform.ts";
+import { akhirSemester, angkatanDariNim, durasiHari, jamRespons, jumlahSemester, kategoriDurasi, kategoriRisiko, semesterKey, semesterSebelumnya, statusPadaTanggal } from "./transform.ts";
 
 const d = (value: string) => new Date(value);
 
@@ -14,15 +14,20 @@ assert.equal(akhirSemester(20252).toISOString().slice(0, 10), "2026-07-31");
 assert.equal(semesterSebelumnya(20251), 20242);
 assert.equal(semesterSebelumnya(20252), 20251);
 
-// Batas kategori durasi 4/8/12 bulan (Laporan 4.3c).
-assert.equal(kategoriDurasi(0), "0-4 bulan");
-assert.equal(kategoriDurasi(3.99), "0-4 bulan");
-assert.equal(kategoriDurasi(4), "4-8 bulan");
-assert.equal(kategoriDurasi(8), "8-12 bulan");
-assert.equal(kategoriDurasi(12), "8-12 bulan");
-assert.equal(kategoriDurasi(12.01), "PERLU_VERIFIKASI");
+// Lama pengerjaan dalam semester (revisi dosen).
+assert.equal(jumlahSemester(20251, 20251), 1);
+assert.equal(jumlahSemester(20251, 20252), 2);
+assert.equal(jumlahSemester(20252, 20261), 2);
+assert.equal(jumlahSemester(20231, 20261), 7);
+assert.equal(kategoriDurasi(1, true), "1 semester");
+assert.equal(kategoriDurasi(2, true), "2 semester");
+assert.equal(kategoriDurasi(3, true), "GAGAL");
+assert.equal(kategoriDurasi(2, false), "MASIH_BERJALAN");
+assert.equal(kategoriDurasi(4, false), "GAGAL");
 assert.equal(durasiHari(d("2026-01-01"), d("2026-04-01")), 90);
-assert.equal(durasiBulan(365), 11.99);
+assert.equal(angkatanDariNim("164211001"), 2021);
+assert.equal(angkatanDariNim(null), null);
+assert.equal(angkatanDariNim("abc"), null);
 
 // Risiko: non-ACTIVE menjadi TIDAK_BERLAKU (Laporan 2.3c).
 const now = d("2026-09-30T00:00:00Z");

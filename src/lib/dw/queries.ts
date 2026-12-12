@@ -3,17 +3,18 @@ import { Prisma, type PrismaClient } from "@prisma/client";
 // Kueri OLAP dashboard koordinator. Semua nilai dari URL masuk sebagai parameter ($queryRaw tagged template).
 
 export const RISIKO = ["RENDAH", "SEDANG", "TINGGI"] as const;
-export const STATUS_REVIEW = ["MENUNGGU", "TERVALIDASI", "PERLU_REVISI"] as const;
-export const DURASI = ["0-4 bulan", "4-8 bulan", "8-12 bulan", "PERLU_VERIFIKASI"] as const;
+export const FREKUENSI = ["1-2 kali", "3-5 kali", "6+ kali"] as const;
+export const DURASI = ["1 semester", "2 semester", "GAGAL", "MASIH_BERJALAN"] as const;
 
 export type Level = "semester" | "tahun";
 export type Filter = {
   tahun: number | null;
   semester: number | null;
   prodi: string | null;
+  angkatan: number | null;
   level: Level;
   risiko: string | null;
-  review: string | null;
+  frekuensi: string | null;
   durasi: string | null;
 };
 export type PivotRow = { per_key: number; per_label: string; prodi: string; kategori: string; n: number };
@@ -26,23 +27,26 @@ export function parseFilter(params: Params): Filter {
   const tahun = Number(one(params.tahun));
   const semester = Number(one(params.semester));
   const prodi = one(params.prodi);
+  const angkatan = Number(one(params.angkatan));
   return {
-    tahun: Number.isInteger(tahun) && tahun >= 2024 && tahun <= 2030 ? tahun : null,
+    tahun: Number.isInteger(tahun) && tahun >= 2020 && tahun <= 2030 ? tahun : null,
     semester: semester === 1 || semester === 2 ? semester : null,
     prodi: prodi && /^[A-Za-z0-9_-]{1,20}$/.test(prodi) ? prodi : null,
+    angkatan: Number.isInteger(angkatan) && angkatan >= 2015 && angkatan <= 2030 ? angkatan : null,
     level: "semester",
     risiko: pick(one(params.risiko), RISIKO),
-    review: pick(one(params.review), STATUS_REVIEW),
+    frekuensi: pick(one(params.frekuensi), FREKUENSI),
     durasi: pick(one(params.durasi), DURASI),
   };
 }
 
-/** Slice/dice bersama: alias w = dim_waktu, p = dim_prodi. */
+/** Slice/dice bersama: alias w = dim_waktu, p = dim_prodi, m = dim_mahasiswa. */
 function where(f: Filter, extra: Prisma.Sql[] = []) {
   const parts = [...extra];
   if (f.tahun) parts.push(Prisma.sql`w.tahun = ${f.tahun}`);
   if (f.semester) parts.push(Prisma.sql`w.semester = ${f.semester}`);
   if (f.prodi) parts.push(Prisma.sql`p.kode_prodi = ${f.prodi}`);
+  if (f.angkatan) parts.push(Prisma.sql`m.angkatan = ${f.angkatan}`);
   return parts.length ? Prisma.sql`WHERE ${Prisma.join(parts, " AND ")}` : Prisma.empty;
 }
 
@@ -56,121 +60,126 @@ const periode = (level: Level) =>
 const periodeEquals = (level: Level, key: number) => (level === "tahun" ? Prisma.sql`w.tahun = ${key}` : Prisma.sql`w.semester_key = ${key}`);
 
 export async function filterOptions(dw: PrismaClient) {
-  const [tahun, prodi, refresh] = await Promise.all([
+  const [tahun, prodi, angkatan, refresh] = await Promise.all([
     dw.$queryRaw<{ tahun: number }[]>`
       SELECT DISTINCT w.tahun FROM dw_progres.fact_progres_semester f JOIN dw_progres.dim_waktu w USING (semester_key)
       UNION SELECT DISTINCT w.tahun FROM dw_bimbingan.fact_bimbingan f JOIN dw_bimbingan.dim_waktu w USING (semester_key)
-      UNION SELECT DISTINCT w.tahun FROM dw_penyelesaian.fact_penyelesaian f JOIN dw_penyelesaian.dim_waktu w USING (semester_key) WHERE w.tahun IS NOT NULL
+      UNION SELECT DISTINCT w.tahun FROM dw_penyelesaian.fact_penyelesaian f JOIN dw_penyelesaian.dim_waktu w USING (semester_key)
       ORDER BY 1`,
     dw.$queryRaw<{ kode_prodi: string }[]>`
       SELECT kode_prodi FROM dw_progres.dim_prodi UNION SELECT kode_prodi FROM dw_bimbingan.dim_prodi
       UNION SELECT kode_prodi FROM dw_penyelesaian.dim_prodi ORDER BY 1`,
+    dw.$queryRaw<{ angkatan: number }[]>`
+      SELECT angkatan FROM dw_progres.dim_mahasiswa WHERE angkatan IS NOT NULL
+      UNION SELECT angkatan FROM dw_penyelesaian.dim_mahasiswa WHERE angkatan IS NOT NULL ORDER BY 1`,
     dw.$queryRaw<{ finished_at: Date }[]>`
       SELECT finished_at FROM public.etl_run_log WHERE status = 'SUCCESS' ORDER BY run_id DESC LIMIT 1`,
   ]);
-  return { tahun: tahun.map((row) => row.tahun), prodi: prodi.map((row) => row.kode_prodi), refresh: refresh[0] ?? null };
+  return {
+    tahun: tahun.map((row) => row.tahun), prodi: prodi.map((row) => row.kode_prodi),
+    angkatan: angkatan.map((row) => row.angkatan), refresh: refresh[0] ?? null,
+  };
 }
 
-// ---------- DW 1: Monitoring Progres dan Risiko (Tabel 3, pertanyaan 2.1 a-d) ----------
+// ---------- DW 1: Monitoring Progres dan Risiko ----------
+const PROGRES = Prisma.sql`FROM dw_progres.fact_progres_semester f
+  JOIN dw_progres.dim_waktu w USING (semester_key) JOIN dw_progres.dim_prodi p USING (prodi_key)
+  JOIN dw_progres.dim_risiko r USING (risiko_key) JOIN dw_progres.dim_mahasiswa m ON m.mahasiswa_key = r.mahasiswa_key`;
+
 export async function progres(dw: PrismaClient, f: Filter) {
   const per = periode(f.level);
   const kategori = f.risiko ? [f.risiko] : [...RISIKO];
-  const base = Prisma.sql`FROM dw_progres.fact_progres_semester f
-    JOIN dw_progres.dim_waktu w USING (semester_key) JOIN dw_progres.dim_prodi p USING (prodi_key)
-    JOIN dw_progres.dim_risiko r USING (risiko_key)`;
-  const [pivot, ringkas] = await Promise.all([
-    dw.$queryRaw<PivotRow[]>`SELECT ${per.select}, p.kode_prodi AS prodi, r.kategori_risiko AS kategori, count(*)::int AS n
-      ${base} ${where(f, [Prisma.sql`r.kategori_risiko IN (${Prisma.join(kategori)})`])}
-      GROUP BY ${per.group}, p.kode_prodi, r.kategori_risiko ORDER BY 1`,
-    dw.$queryRaw<{ per_key: number; per_label: string; aktif: number; tinggi: number; rata_progres: number | null; tanpa_roadmap: number }[]>`
-      SELECT ${per.select}, sum(f.flag_ta_aktif)::int AS aktif, sum(f.flag_risiko_tinggi)::int AS tinggi,
-        (avg(f.persen_progres) FILTER (WHERE f.flag_ta_aktif = 1))::float8 AS rata_progres,
-        count(*) FILTER (WHERE f.flag_memiliki_roadmap = 0)::int AS tanpa_roadmap
-      ${base} ${where(f)} GROUP BY ${per.group} ORDER BY 1`,
-  ]);
-  return { pivot, kategori, ringkas };
+  const pivot = await dw.$queryRaw<PivotRow[]>`SELECT ${per.select}, p.kode_prodi AS prodi, r.kategori_risiko AS kategori, count(*)::int AS n
+    ${PROGRES} ${where(f, [Prisma.sql`r.kategori_risiko IN (${Prisma.join(kategori)})`])}
+    GROUP BY ${per.group}, p.kode_prodi, r.kategori_risiko ORDER BY 1`;
+  return { pivot, kategori };
 }
 
 export function progresDetail(dw: PrismaClient, f: Filter, perKey: number, prodi: string, kategori: string) {
-  return dw.$queryRaw<{ nim: string | null; nama: string; periode: string; persen_progres: number; hari_tanpa_aktivitas: number | null; kategori: string; status: string }[]>`
-    SELECT m.nim, m.nama_mahasiswa AS nama, w.nama_semester AS periode, f.persen_progres::float8 AS persen_progres,
-      f.hari_tanpa_aktivitas, r.kategori_risiko AS kategori, s.nama_status AS status
-    FROM dw_progres.fact_progres_semester f
-    JOIN dw_progres.dim_waktu w USING (semester_key) JOIN dw_progres.dim_prodi p USING (prodi_key)
-    JOIN dw_progres.dim_risiko r USING (risiko_key) JOIN dw_progres.dim_mahasiswa m ON m.mahasiswa_key = r.mahasiswa_key
-    JOIN dw_progres.dim_status_ta s ON s.status_key = r.status_key
+  return dw.$queryRaw<{ nim: string | null; nama: string; angkatan: number | null; periode: string; persen_progres: number; hari_tanpa_aktivitas: number | null; status: string }[]>`
+    SELECT m.nim, m.nama_mahasiswa AS nama, m.angkatan, w.nama_semester AS periode, f.persen_progres::float8 AS persen_progres,
+      f.hari_tanpa_aktivitas, s.nama_status AS status
+    ${PROGRES} JOIN dw_progres.dim_status_ta s ON s.status_key = r.status_key
     ${where({ ...f, prodi }, [periodeEquals(f.level, perKey), Prisma.sql`r.kategori_risiko = ${kategori}`])}
     ORDER BY f.hari_tanpa_aktivitas DESC NULLS FIRST, m.nama_mahasiswa LIMIT 200`;
 }
 
-// ---------- DW 2: Analisis Bimbingan (Tabel 5, pertanyaan 3.1 a-d) ----------
+// ---------- DW 2: Intensitas Bimbingan (hanya bimbingan terlaksana) ----------
+const BIMBINGAN = Prisma.sql`FROM dw_bimbingan.fact_bimbingan f
+  JOIN dw_bimbingan.dim_waktu w USING (semester_key) JOIN dw_bimbingan.dim_prodi p USING (prodi_key)
+  JOIN dw_bimbingan.dim_pembimbing pb USING (pembimbing_key) JOIN dw_bimbingan.dim_mahasiswa m ON m.mahasiswa_key = pb.mahasiswa_key`;
+const kelompok = (jumlah: Prisma.Sql) =>
+  Prisma.sql`CASE WHEN ${jumlah} <= 2 THEN '1-2 kali' WHEN ${jumlah} <= 5 THEN '3-5 kali' ELSE '6+ kali' END`;
+
 export async function bimbingan(dw: PrismaClient, f: Filter) {
   const per = periode(f.level);
-  const kategori = f.review ? [f.review] : [...STATUS_REVIEW];
-  const base = Prisma.sql`FROM dw_bimbingan.fact_bimbingan f
-    JOIN dw_bimbingan.dim_waktu w USING (semester_key) JOIN dw_bimbingan.dim_prodi p USING (prodi_key)
-    JOIN dw_bimbingan.dim_status_review s USING (status_review_key)`;
-  const status = Prisma.sql`s.kode_status IN (${Prisma.join(kategori)})`;
-  const [pivot, ringkas, dosen] = await Promise.all([
-    dw.$queryRaw<PivotRow[]>`SELECT ${per.select}, p.kode_prodi AS prodi, s.kode_status AS kategori, sum(f.jumlah_pengajuan)::int AS n
-      ${base} ${where(f, [status])} GROUP BY ${per.group}, p.kode_prodi, s.kode_status ORDER BY 1`,
-    dw.$queryRaw<{ per_key: number; per_label: string; pengajuan: number; review: number; revisi: number; jam: number | null }[]>`
-      SELECT ${per.select}, sum(f.jumlah_pengajuan)::int AS pengajuan, sum(f.jumlah_review_selesai)::int AS review,
-        sum(f.jumlah_perlu_revisi)::int AS revisi, avg(f.jam_respons)::float8 AS jam
-      ${base} ${where(f, [status])} GROUP BY ${per.group} ORDER BY 1`,
-    dw.$queryRaw<{ nama_dosen: string; nip: string | null; review: number; revisi: number; jam: number | null }[]>`
-      SELECT d.nama_dosen, d.nip, sum(f.jumlah_review_selesai)::int AS review, sum(f.jumlah_perlu_revisi)::int AS revisi,
-        avg(f.jam_respons)::float8 AS jam
-      ${base} JOIN dw_bimbingan.dim_dosen d ON d.dosen_key = s.dosen_key ${where(f, [status])}
-      GROUP BY d.dosen_key, d.nama_dosen, d.nip ORDER BY review DESC, d.nama_dosen LIMIT 10`,
+  const kategori = f.frekuensi ? [f.frekuensi] : [...FREKUENSI];
+  const [pivot, total] = await Promise.all([
+    // Banyak bimbingan tiap mahasiswa per periode, lalu dikelompokkan (Distribusi frekuensi).
+    dw.$queryRaw<PivotRow[]>`WITH x AS (
+        SELECT ${per.select}, p.kode_prodi AS prodi, m.mahasiswa_id, count(*)::int AS jumlah
+        ${BIMBINGAN} ${where(f)} GROUP BY ${per.group}, p.kode_prodi, m.mahasiswa_id)
+      SELECT per_key, per_label, prodi, ${kelompok(Prisma.sql`jumlah`)} AS kategori, count(*)::int AS n FROM x
+      WHERE ${kelompok(Prisma.sql`jumlah`)} IN (${Prisma.join(kategori)})
+      GROUP BY per_key, per_label, prodi, 4 ORDER BY 1`,
+    dw.$queryRaw<{ per_key: number; per_label: string; prodi: string; n: number }[]>`
+      SELECT ${per.select}, p.kode_prodi AS prodi, sum(f.jumlah_bimbingan)::int AS n
+      ${BIMBINGAN} ${where(f)} GROUP BY ${per.group}, p.kode_prodi ORDER BY 1, 3`,
   ]);
-  return { pivot, kategori, ringkas, dosen };
+  return { pivot, kategori, total };
 }
 
 export function bimbinganDetail(dw: PrismaClient, f: Filter, perKey: number, prodi: string, kategori: string) {
-  return dw.$queryRaw<{ nim: string | null; nama: string; nama_dosen: string; jumlah: number; jam: number | null }[]>`
-    SELECT m.nim, m.nama_mahasiswa AS nama, d.nama_dosen, count(*)::int AS jumlah, avg(f.jam_respons)::float8 AS jam
-    FROM dw_bimbingan.fact_bimbingan f
-    JOIN dw_bimbingan.dim_waktu w USING (semester_key) JOIN dw_bimbingan.dim_prodi p USING (prodi_key)
-    JOIN dw_bimbingan.dim_status_review s USING (status_review_key)
-    JOIN dw_bimbingan.dim_mahasiswa m ON m.mahasiswa_key = s.mahasiswa_key JOIN dw_bimbingan.dim_dosen d ON d.dosen_key = s.dosen_key
-    ${where({ ...f, prodi }, [periodeEquals(f.level, perKey), Prisma.sql`s.kode_status = ${kategori}`])}
-    GROUP BY m.nim, m.nama_mahasiswa, d.nama_dosen ORDER BY jumlah DESC, m.nama_mahasiswa LIMIT 200`;
+  return dw.$queryRaw<{ nim: string | null; nama: string; angkatan: number | null; dosen: string; jumlah: number }[]>`
+    WITH x AS (
+      SELECT m.mahasiswa_id, min(m.nim) AS nim, min(m.nama_mahasiswa) AS nama, min(m.angkatan) AS angkatan,
+        string_agg(DISTINCT d.nama_dosen, '; ') AS dosen, count(*)::int AS jumlah
+      ${BIMBINGAN} JOIN dw_bimbingan.dim_dosen d ON d.dosen_key = pb.dosen_key
+      ${where({ ...f, prodi }, [periodeEquals(f.level, perKey)])} GROUP BY m.mahasiswa_id)
+    SELECT nim, nama, angkatan, dosen, jumlah FROM x WHERE ${kelompok(Prisma.sql`jumlah`)} = ${kategori}
+    ORDER BY jumlah DESC, nama LIMIT 200`;
 }
 
-// ---------- DW 3: Analisis Penyelesaian (Tabel 7, pertanyaan 4.1 a-d) ----------
+// ---------- Performa Dosen (dari DW 2) ----------
+export function performaDosen(dw: PrismaClient, f: Filter) {
+  return dw.$queryRaw<{ nama_dosen: string; mahasiswa: number; bimbingan: number; revisi: number; jam: number | null }[]>`
+    SELECT d.nama_dosen, count(DISTINCT m.mahasiswa_id)::int AS mahasiswa, sum(f.jumlah_bimbingan)::int AS bimbingan,
+      sum(f.jumlah_perlu_revisi)::int AS revisi, avg(f.jam_respons)::float8 AS jam
+    ${BIMBINGAN} JOIN dw_bimbingan.dim_dosen d ON d.dosen_key = pb.dosen_key ${where(f)}
+    GROUP BY d.dosen_key, d.nama_dosen ORDER BY bimbingan DESC, d.nama_dosen`;
+}
+
+// ---------- DW 3: Lama Penyelesaian (per semester mulai) ----------
+const PENYELESAIAN = Prisma.sql`FROM dw_penyelesaian.fact_penyelesaian f
+  JOIN dw_penyelesaian.dim_waktu w USING (semester_key) JOIN dw_penyelesaian.dim_prodi p USING (prodi_key)
+  JOIN dw_penyelesaian.dim_mahasiswa m ON m.mahasiswa_key = p.mahasiswa_key
+  JOIN dw_penyelesaian.dim_kategori_durasi k USING (kategori_key)`;
+
 export async function penyelesaian(dw: PrismaClient, f: Filter) {
   const per = periode(f.level);
   const kategori = f.durasi ? [f.durasi] : [...DURASI];
-  const base = Prisma.sql`FROM dw_penyelesaian.fact_penyelesaian f
-    JOIN dw_penyelesaian.dim_waktu w USING (semester_key) JOIN dw_penyelesaian.dim_prodi p USING (prodi_key)
-    JOIN dw_penyelesaian.dim_kategori_durasi k USING (kategori_key)`;
-  const durasi = Prisma.sql`k.kategori_durasi IN (${Prisma.join(kategori)})`;
-  const prodiOnly = f.prodi ? Prisma.sql`WHERE p.kode_prodi = ${f.prodi}` : Prisma.empty;
-  const [pivot, ringkas, kohort, belum] = await Promise.all([
-    dw.$queryRaw<PivotRow[]>`SELECT ${per.select}, p.kode_prodi AS prodi, k.kategori_durasi AS kategori, sum(f.jumlah_selesai)::int AS n
-      ${base} ${where(f, [durasi, Prisma.sql`f.semester_key <> 0`])} GROUP BY ${per.group}, p.kode_prodi, k.kategori_durasi ORDER BY 1`,
-    dw.$queryRaw<{ per_key: number; per_label: string; selesai: number; rata_hari: number | null; rata_bulan: number | null }[]>`
-      SELECT ${per.select}, sum(f.jumlah_selesai)::int AS selesai, avg(f.durasi_hari)::float8 AS rata_hari, avg(f.durasi_bulan)::float8 AS rata_bulan
-      ${base} ${where(f, [durasi, Prisma.sql`f.semester_key <> 0`])} GROUP BY ${per.group} ORDER BY 1`,
-    // Kelompok TA yang dimulai pada semester yang sama (Laporan 4.1d); tidak dibatasi filter periode selesai.
-    dw.$queryRaw<{ kohort: string; total: number; selesai: number }[]>`
-      SELECT w.nama_semester AS kohort, count(*)::int AS total, sum(f.jumlah_selesai)::int AS selesai
-      FROM dw_penyelesaian.fact_penyelesaian f JOIN dw_penyelesaian.dim_prodi p USING (prodi_key)
-      JOIN dw_penyelesaian.dim_waktu w ON f.tanggal_mulai BETWEEN w.tanggal_awal AND w.tanggal_akhir ${prodiOnly}
-      GROUP BY w.semester_key, w.nama_semester ORDER BY w.semester_key`,
-    dw.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM dw_penyelesaian.fact_penyelesaian f
-      JOIN dw_penyelesaian.dim_prodi p USING (prodi_key) WHERE f.semester_key = 0 ${f.prodi ? Prisma.sql`AND p.kode_prodi = ${f.prodi}` : Prisma.empty}`,
-  ]);
-  return { pivot, kategori, ringkas, kohort, belumSelesai: belum[0]?.n ?? 0 };
+  const pivot = await dw.$queryRaw<PivotRow[]>`SELECT ${per.select}, p.kode_prodi AS prodi, k.kategori_durasi AS kategori, count(*)::int AS n
+    ${PENYELESAIAN} ${where(f, [Prisma.sql`k.kategori_durasi IN (${Prisma.join(kategori)})`])}
+    GROUP BY ${per.group}, p.kode_prodi, k.kategori_durasi ORDER BY 1`;
+  return { pivot, kategori };
 }
 
 export function penyelesaianDetail(dw: PrismaClient, f: Filter, perKey: number, prodi: string, kategori: string) {
-  return dw.$queryRaw<{ nim: string | null; nama: string; tanggal_mulai: Date; tanggal_selesai: Date | null; durasi_hari: number | null; durasi_bulan: number | null }[]>`
-    SELECT m.nim, m.nama_mahasiswa AS nama, f.tanggal_mulai, f.tanggal_selesai, f.durasi_hari, f.durasi_bulan::float8 AS durasi_bulan
-    FROM dw_penyelesaian.fact_penyelesaian f
-    JOIN dw_penyelesaian.dim_waktu w USING (semester_key) JOIN dw_penyelesaian.dim_prodi p USING (prodi_key)
-    JOIN dw_penyelesaian.dim_kategori_durasi k USING (kategori_key) JOIN dw_penyelesaian.dim_mahasiswa m ON m.mahasiswa_key = p.mahasiswa_key
-    ${where({ ...f, prodi }, [periodeEquals(f.level, perKey), Prisma.sql`k.kategori_durasi = ${kategori}`])}
-    ORDER BY f.durasi_hari DESC NULLS LAST, m.nama_mahasiswa LIMIT 200`;
+  return dw.$queryRaw<{ nim: string | null; nama: string; angkatan: number | null; tanggal_mulai: Date; tanggal_selesai: Date | null; durasi_semester: number }[]>`
+    SELECT m.nim, m.nama_mahasiswa AS nama, m.angkatan, f.tanggal_mulai, f.tanggal_selesai, f.durasi_semester
+    ${PENYELESAIAN} ${where({ ...f, prodi }, [periodeEquals(f.level, perKey), Prisma.sql`k.kategori_durasi = ${kategori}`])}
+    ORDER BY f.durasi_semester DESC, m.nama_mahasiswa LIMIT 200`;
+}
+
+/** Kartu ringkasan: semua TA yang sudah dimulai (DW3), per prodi dan angkatan. */
+export async function ringkasanTa(dw: PrismaClient, f: Filter) {
+  const [total, perProdi, perAngkatan] = await Promise.all([
+    dw.$queryRaw<{ total: number; selesai: number }[]>`
+      SELECT count(*)::int AS total, coalesce(sum(f.jumlah_selesai), 0)::int AS selesai ${PENYELESAIAN} ${where(f)}`,
+    dw.$queryRaw<{ label: string; n: number }[]>`
+      SELECT p.kode_prodi AS label, count(*)::int AS n ${PENYELESAIAN} ${where(f)} GROUP BY 1 ORDER BY 2 DESC, 1`,
+    dw.$queryRaw<{ label: string; n: number }[]>`
+      SELECT coalesce(m.angkatan::text, '-') AS label, count(*)::int AS n ${PENYELESAIAN} ${where(f)} GROUP BY 1 ORDER BY 1`,
+  ]);
+  return { ...(total[0] ?? { total: 0, selesai: 0 }), perProdi, perAngkatan };
 }

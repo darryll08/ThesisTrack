@@ -4,7 +4,7 @@ import { PenggunaForm } from "@/components/admin/pengguna-form";
 import { requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
-export default async function EditPenggunaPage({ params }: PageProps<"/admin/pengguna/[id]/edit">) {
+export default async function EditPenggunaPage({ params }: PageProps<"/koordinator/pengguna/[id]/edit">) {
   await requireAdmin();
 
   const { id } = await params;
@@ -17,5 +17,5 @@ export default async function EditPenggunaPage({ params }: PageProps<"/admin/pen
   ]);
   if (!user) notFound();
 
-  return <main><Link href="/admin/pengguna" className="text-sm text-blue-700">← Kembali</Link><section className="mt-4 rounded-lg border border-slate-200 bg-white p-5"><h1 className="mb-5 text-2xl font-bold">Edit pengguna</h1><PenggunaForm user={user} prodis={prodis} /></section></main>;
+  return <main><Link href="/koordinator/pengguna" className="text-sm text-blue-700">← Kembali</Link><section className="mt-4 rounded-lg border border-slate-200 bg-white p-5"><h1 className="mb-5 text-2xl font-bold">Edit pengguna</h1><PenggunaForm user={user} prodis={prodis} /></section></main>;
 }
