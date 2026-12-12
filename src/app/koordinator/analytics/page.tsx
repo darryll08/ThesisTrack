@@ -173,40 +173,38 @@ function Bars({ title, rows, total }: { title: string; rows: { label: string; n:
 }
 
 const DOSEN_KOLOM = [
-  { key: "nama", label: "Dosen" }, { key: "mahasiswa", label: "Mahasiswa dibimbing" }, { key: "bimbingan", label: "Bimbingan" },
+  { key: "nama", label: "Dosen" }, { key: "prodi", label: "Prodi" }, { key: "mahasiswa", label: "Mahasiswa dibimbing" }, { key: "bimbingan", label: "Bimbingan" },
   { key: "revisi", label: "Diminta revisi" }, { key: "jam", label: "Rata-rata lama review" },
 ] as const;
 
-/** Tabel dosen yang bisa diurutkan per kolom; angka diberi bar dan warna agar mudah dibandingkan. */
+/** Tabel dosen yang bisa diurutkan per kolom. */
 function PerformaDosen({ rows, sort, href }: {
   rows: Awaited<ReturnType<typeof performaDosen>>; sort: string; href: (dsort: string) => string;
 }) {
   if (!rows.length) return <p className="text-sm text-slate-600">Tidak ada data untuk filter ini.</p>;
   const [key, dir] = sort.split("-") as [string, string];
   const value = (r: (typeof rows)[number]) =>
-    key === "nama" ? r.nama_dosen : key === "revisi" ? (r.bimbingan ? r.revisi / r.bimbingan : 0) : key === "jam" ? r.jam ?? 0 : key === "mahasiswa" ? r.mahasiswa : r.bimbingan;
+    key === "nama" ? r.nama_dosen : key === "prodi" ? `${r.prodi} ${r.nama_dosen}` : key === "revisi" ? (r.bimbingan ? r.revisi / r.bimbingan : 0) : key === "jam" ? r.jam ?? 0 : key === "mahasiswa" ? r.mahasiswa : r.bimbingan;
   const sorted = [...rows].sort((a, b) => {
     const [x, y] = [value(a), value(b)];
     const cmp = typeof x === "string" ? x.localeCompare(y as string, "id") : x - (y as number);
     return dir === "asc" ? cmp : -cmp;
   });
-  const maxBimbingan = Math.max(...rows.map((r) => r.bimbingan));
-  const maxMahasiswa = Math.max(...rows.map((r) => r.mahasiswa));
-  const nada = (jam: number | null) => (jam === null ? "" : jam <= 12 ? "is-cepat" : jam <= 48 ? "is-sedang" : "is-lambat");
   return <div className="overflow-x-auto"><table className="dosen-table">
     <thead><tr>{DOSEN_KOLOM.map((c) => {
       const aktif = key === c.key;
-      const next = aktif && dir === "desc" ? "asc" : aktif ? "desc" : c.key === "nama" ? "asc" : "desc";
+      const next = aktif && dir === "desc" ? "asc" : aktif ? "desc" : c.key === "nama" || c.key === "prodi" ? "asc" : "desc";
       return <th key={c.key} aria-sort={aktif ? (dir === "asc" ? "ascending" : "descending") : "none"}>
         <Link href={href(`${c.key}-${next}`)} scroll={false} className={aktif ? "is-aktif" : ""}>{c.label}<span aria-hidden="true">{aktif ? (dir === "asc" ? "▲" : "▼") : "↕"}</span></Link>
       </th>;
     })}</tr></thead>
-    <tbody>{sorted.map((d, i) => <tr key={d.nama_dosen}>
-      <td><span className="dosen-rank">{i + 1}</span>{d.nama_dosen}</td>
-      <td><span className="dosen-bar"><i style={{ width: `${(d.mahasiswa / maxMahasiswa) * 100}%` }} /></span>{d.mahasiswa}</td>
-      <td><span className="dosen-bar is-bimbingan"><i style={{ width: `${(d.bimbingan / maxBimbingan) * 100}%` }} /></span>{d.bimbingan}</td>
+    <tbody>{sorted.map((d) => <tr key={d.nama_dosen}>
+      <td>{d.nama_dosen}</td>
+      <td>{d.prodi}</td>
+      <td>{d.mahasiswa}</td>
+      <td>{d.bimbingan}</td>
       <td>{d.revisi} <small>({pct(d.revisi, d.bimbingan)})</small></td>
-      <td><span className={`dosen-pill ${nada(d.jam)}`}>{fmt(d.jam)} jam</span></td>
+      <td>{fmt(d.jam)} jam</td>
     </tr>)}</tbody>
   </table></div>;
 }

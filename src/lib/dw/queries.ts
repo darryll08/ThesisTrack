@@ -142,8 +142,8 @@ export function bimbinganDetail(dw: PrismaClient, f: Filter, perKey: number, pro
 
 // ---------- Performa Dosen (dari DW 2) ----------
 export function performaDosen(dw: PrismaClient, f: Filter) {
-  return dw.$queryRaw<{ nama_dosen: string; mahasiswa: number; bimbingan: number; revisi: number; jam: number | null }[]>`
-    SELECT d.nama_dosen, count(DISTINCT m.mahasiswa_id)::int AS mahasiswa, sum(f.jumlah_bimbingan)::int AS bimbingan,
+  return dw.$queryRaw<{ nama_dosen: string; prodi: string; mahasiswa: number; bimbingan: number; revisi: number; jam: number | null }[]>`
+    SELECT d.nama_dosen, string_agg(DISTINCT p.kode_prodi, ', ') AS prodi, count(DISTINCT m.mahasiswa_id)::int AS mahasiswa, sum(f.jumlah_bimbingan)::int AS bimbingan,
       sum(f.jumlah_perlu_revisi)::int AS revisi, avg(f.jam_respons)::float8 AS jam
     ${BIMBINGAN} JOIN dw_bimbingan.dim_dosen d ON d.dosen_key = pb.dosen_key ${where(f)}
     GROUP BY d.dosen_key, d.nama_dosen ORDER BY bimbingan DESC, d.nama_dosen`;
