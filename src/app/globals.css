@@ -336,6 +336,7 @@ a[aria-current] .nav-icon { border-color: #ffffff40; background: #ffffff12; colo
 .olap-pivot th, .olap-pivot td { border: 1px solid #dde2e0; padding: 6px 10px; text-align: center; }
 .olap-pivot tbody th, .olap-pivot tfoot th { text-align: left; }
 .olap-pivot tfoot { font-weight: 700; background: #f4f5f1; }
+.olap-pivot .olap-pivot-grup { border-left: 2px solid #c9d0d3; white-space: nowrap; }
 .olap-pivot tfoot .olap-pivot-pct { color: #51616a; font-weight: 500; }
 .olap-table-caption { margin-bottom: 6px; color: #4c606b; font-size: 12px; font-weight: 700; text-align: left; }
 .olap-panel-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 8px; }

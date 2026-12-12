@@ -111,8 +111,8 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/koordi
         <div className="section-title"><p className="eyebrow">BIMBINGAN</p><h2>Intensitas Bimbingan per {perLabel}</h2></div>
         <SectionFilter params={params} name="frekuensi" label="Banyak bimbingan" anchor="dw2" value={f.frekuensi} options={FREKUENSI} />
         <OlapColumns rows={warehouse.dw2.pivot} kategori={warehouse.dw2.kategori} title="Jumlah mahasiswa menurut banyak bimbingan" />
-        <OlapPivot rows={warehouse.dw2.pivot} kategori={warehouse.dw2.kategori} baris={baris} caption="Jumlah mahasiswa per prodi, periode, dan banyak bimbingan" drillHref={drillHref("dw2")} />
-        <TotalBimbingan rows={warehouse.dw2.total} />
+        <OlapPivot rows={warehouse.dw2.pivot} kategori={warehouse.dw2.kategori} baris={baris} caption="Jumlah mahasiswa per prodi, periode, dan banyak bimbingan" drillHref={drillHref("dw2")}
+          kolomGrup={jumlahBimbingan(warehouse.dw2.total)} />
         {drill?.dw === "dw2" && warehouse.detail ? <DrillPanel title={`${drill.prodi} · ${kategoriLabel(drill.kategori)}`} close={closeDrill("dw2")}
           head={["NIM", "Mahasiswa", "Angkatan", "Dosen pembimbing", "Jumlah bimbingan"]}
           rows={(warehouse.detail as Awaited<ReturnType<typeof bimbinganDetail>>).map((r) => [r.nim ?? "—", r.nama, String(r.angkatan ?? "—"), r.dosen, String(r.jumlah)])} /> : null}
@@ -232,20 +232,15 @@ function StatusBar({ rows, kategori, labels }: { rows: { kategori: string; n: nu
   </div>;
 }
 
-/** Total bimbingan terlaksana per periode × prodi, dengan persentase terhadap total periode. */
-function TotalBimbingan({ rows }: { rows: { per_key: number; per_label: string; prodi: string; n: number }[] }) {
-  if (!rows.length) return null;
-  const periods = [...new Map(rows.map((r) => [r.per_key, r.per_label])).entries()].sort((a, b) => a[0] - b[0]);
-  const prodis = [...new Set(rows.map((r) => r.prodi))].sort();
-  const value = (key: number, prodi: string) => rows.find((r) => r.per_key === key && r.prodi === prodi)?.n ?? 0;
-  return <div className="overflow-x-auto"><table className="olap-pivot w-full text-sm">
-    <caption className="olap-table-caption">Jumlah bimbingan per prodi</caption>
-    <thead><tr><th scope="col">Periode</th>{prodis.map((p) => <th key={p} scope="col">{p}</th>)}<th scope="col">Total</th></tr></thead>
-    <tbody>{periods.map(([key, label]) => {
-      const total = prodis.reduce((sum, p) => sum + value(key, p), 0);
-      return <tr key={key}><th scope="row">{label}</th>{prodis.map((p) => <td key={p}>{value(key, p)} <small className="text-slate-500">({pct(value(key, p), total)})</small></td>)}<td className="font-semibold">{total}</td></tr>;
-    })}</tbody>
-  </table></div>;
+/** Sub-kolom "Bimbingan" per prodi: jumlah sesi terlaksana dan persentasenya terhadap total periode. */
+function jumlahBimbingan(rows: { per_key: number; prodi: string; n: number }[]) {
+  const n = (key: string | null, prodi: string | null) =>
+    rows.filter((r) => (key === null || String(r.per_key) === key) && (prodi === null || r.prodi === prodi)).reduce((sum, r) => sum + r.n, 0);
+  return {
+    label: "Bimbingan",
+    nilai: (key: string, prodi: string) => `${n(key, prodi)} (${pct(n(key, prodi), n(key, null))})`,
+    total: (prodi: string) => `${n(null, prodi)} (${pct(n(null, prodi), n(null, null))})`,
+  };
 }
 
 function DrillPanel({ title, close, head, rows }: { title: string; close: string; head: string[]; rows: string[][] }) {

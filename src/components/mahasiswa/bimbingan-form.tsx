@@ -53,7 +53,7 @@ export function BimbinganForm({
         {state.errors?.topik?.map((error) => <p key={error} className="mt-1 text-sm text-red-700">{error}</p>)}
       </div>
       {state.message ? <p role="status" className={`rounded p-3 text-sm md:col-span-2 ${state.success ? "bg-green-50 text-green-800" : "bg-red-50 text-red-800"}`}>{state.message}</p> : null}
-      <div className="md:col-span-2"><SubmitButton pendingLabel="Mengirim...">Kirim permintaan bimbingan</SubmitButton></div>
+      <div className="md:col-span-2"><SubmitButton pendingLabel="Menyimpan...">Catat bimbingan</SubmitButton></div>
     </form>
   );
 }

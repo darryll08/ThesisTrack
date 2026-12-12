@@ -34,7 +34,7 @@ export async function createBimbinganAction(
   if (!parsed.success) {
     return {
       success: false,
-      message: "Permintaan bimbingan belum valid.",
+      message: "Catatan bimbingan belum valid.",
       errors: parsed.error.flatten().fieldErrors,
     };
   }
@@ -125,14 +125,14 @@ export async function createBimbinganAction(
 
     revalidatePath("/mahasiswa/bimbingan");
     revalidatePath("/dosen/bimbingan");
-    return { success: true, message: "Permintaan bimbingan berhasil dibuat." };
+    return { success: true, message: "Bimbingan berhasil dicatat." };
   } catch (error) {
     return {
       success: false,
       message:
         error instanceof BimbinganError
           ? error.message
-          : "Permintaan bimbingan gagal dibuat.",
+          : "Bimbingan gagal dicatat.",
     };
   }
 }

@@ -30,10 +30,12 @@ type Props = {
   persenKategori?: string;
   /** Kolom tambahan di kanan Total yang nilainya dihitung di luar pivot (mis. % selesai per periode). */
   kolomTambahan?: { label: string; nilai: (rowKey: string) => string; total: string };
+  /** Satu kolom tambahan di dalam setiap grup (prodi), mis. jumlah sesi bimbingan. */
+  kolomGrup?: { label: string; nilai: (rowKey: string, groupKey: string) => string; total: (groupKey: string) => string };
 };
 
 /** Tabel silang periode × prodi × kategori (pivot), seperti Tabel 3, 5, dan 7 laporan. Setiap angka bisa di-drill-down. */
-export function OlapPivot({ rows, kategori, baris, caption, drillHref, legend, showTotal = true, persenKategori, kolomTambahan }: Props) {
+export function OlapPivot({ rows, kategori, baris, caption, drillHref, legend, showTotal = true, persenKategori, kolomTambahan, kolomGrup }: Props) {
   if (!rows.length) return <p className="py-4 text-sm text-slate-600">Tidak ada data untuk filter ini.</p>;
   const periods = [...new Map(rows.map((r) => [r.per_key, r.per_label])).entries()].sort((a, b) => a[0] - b[0]);
   const prodis = [...new Set(rows.map((r) => r.prodi))].sort();
@@ -65,21 +67,22 @@ export function OlapPivot({ rows, kategori, baris, caption, drillHref, legend, s
         <thead>
           <tr>
             <th rowSpan={2} scope="col">{byProdi ? "Program studi" : "Periode"}</th>
-            {groups.map((g) => <th key={g.key} colSpan={kategori.length} scope="colgroup">{g.label}</th>)}
+            {groups.map((g) => <th key={g.key} colSpan={kategori.length + (kolomGrup ? 1 : 0)} scope="colgroup">{g.label}</th>)}
             <th rowSpan={2} scope="col">Total</th>
             {persenKategori ? <th rowSpan={2} scope="col">% {header(persenKategori)}</th> : null}
             {kolomTambahan ? <th rowSpan={2} scope="col">{kolomTambahan.label}</th> : null}
           </tr>
-          <tr>{groups.map((g) => kategori.map((k) => <th key={`${g.key}-${k}`} scope="col">{header(k)}</th>))}</tr>
+          <tr>{groups.map((g) => [...kategori.map((k) => <th key={`${g.key}-${k}`} scope="col">{header(k)}</th>),
+            kolomGrup ? <th key={`${g.key}-grup`} scope="col" className="olap-pivot-grup">{kolomGrup.label}</th> : null])}</tr>
         </thead>
         <tbody>
           {rowItems.map((r) => (
             <tr key={r.key}>
               <th scope="row">{r.label}</th>
-              {groups.map((g) => kategori.map((k) => {
+              {groups.map((g) => [...kategori.map((k) => {
                 const c = cell(r.key, g.key, k);
                 return <td key={`${g.key}-${k}`} style={heat(c.n, k)}>{c.n ? <Link href={drillHref(c.perKey, c.prodi, k)} title="Lihat daftar mahasiswa">{c.n}<ArrowUpRight size={9} strokeWidth={2.5} aria-hidden="true" /></Link> : <span className="text-slate-400">0</span>}</td>;
-              }))}
+              }), kolomGrup ? <td key={`${g.key}-grup`} className="olap-pivot-grup">{kolomGrup.nilai(r.key, g.key)}</td> : null])}
               <td className="font-semibold">{rowTotal(r.key)}</td>
               {persenKategori ? <td>{persen(groups.reduce((sum, g) => sum + cell(r.key, g.key, persenKategori).n, 0), rowTotal(r.key))}</td> : null}
               {kolomTambahan ? <td>{kolomTambahan.nilai(r.key)}</td> : null}
@@ -89,14 +92,16 @@ export function OlapPivot({ rows, kategori, baris, caption, drillHref, legend, s
         {showTotal ? <tfoot>
           <tr>
             <th scope="row">Total</th>
-            {groups.map((g) => kategori.map((k) => <td key={`${g.key}-${k}`}>{columnTotal(g.key, k)}</td>))}
+            {groups.map((g) => [...kategori.map((k) => <td key={`${g.key}-${k}`}>{columnTotal(g.key, k)}</td>),
+              kolomGrup ? <td key={`${g.key}-grup`} className="olap-pivot-grup">{kolomGrup.total(g.key)}</td> : null])}
             <td>{grandTotal}</td>
             {persenKategori ? <td>{persen(groups.reduce((sum, g) => sum + columnTotal(g.key, persenKategori), 0), grandTotal)}</td> : null}
             {kolomTambahan ? <td>{kolomTambahan.total}</td> : null}
           </tr>
           <tr className="olap-pivot-pct">
             <th scope="row">Persentase</th>
-            {groups.map((g) => kategori.map((k) => <td key={`${g.key}-${k}`}>{persen(columnTotal(g.key, k), groupTotal(g.key))}</td>))}
+            {groups.map((g) => [...kategori.map((k) => <td key={`${g.key}-${k}`}>{persen(columnTotal(g.key, k), groupTotal(g.key))}</td>),
+              kolomGrup ? <td key={`${g.key}-grup`} className="olap-pivot-grup" /> : null])}
             <td>{grandTotal ? "100%" : "—"}</td>
             {persenKategori ? <td /> : null}
             {kolomTambahan ? <td /> : null}

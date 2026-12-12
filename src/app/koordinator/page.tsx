@@ -11,6 +11,9 @@ export default async function KoordinatorPage() {
         { href: "/koordinator/jadwal", label: "Jadwal Ujian" },
         { href: "/koordinator/monitoring", label: "Monitoring" },
         { href: "/koordinator/analytics", label: "Analytics" },
+        { href: "/koordinator/pengguna", label: "Pengguna" },
+        { href: "/koordinator/prodi", label: "Program Studi" },
+        { href: "/koordinator/ruangan", label: "Ruangan" },
       ]}
     />
   );
