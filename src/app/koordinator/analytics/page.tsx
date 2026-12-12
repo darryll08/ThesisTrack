@@ -239,14 +239,14 @@ function StatusBar({ rows, kategori, labels }: { rows: { kategori: string; n: nu
   </div>;
 }
 
-/** Sub-kolom "Bimbingan" per prodi: jumlah sesi terlaksana dan persentasenya terhadap total periode. */
+/** Sub-kolom "Jumlah bimbingan" per prodi: banyaknya bimbingan terlaksana. */
 function jumlahBimbingan(rows: { per_key: number; prodi: string; n: number }[]) {
   const n = (key: string | null, prodi: string | null) =>
     rows.filter((r) => (key === null || String(r.per_key) === key) && (prodi === null || r.prodi === prodi)).reduce((sum, r) => sum + r.n, 0);
   return {
-    label: "Sesi bimbingan",
-    nilai: (key: string, prodi: string) => `${n(key, prodi)} (${pct(n(key, prodi), n(key, null))})`,
-    total: (prodi: string) => `${n(null, prodi)} (${pct(n(null, prodi), n(null, null))})`,
+    label: "Jumlah bimbingan",
+    nilai: (key: string, prodi: string) => String(n(key, prodi)),
+    total: (prodi: string) => String(n(null, prodi)),
   };
 }
 
