@@ -130,7 +130,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/koordi
         <SectionFilter params={params} name="durasi" label="Lama pengerjaan" anchor="dw3" value={f.durasi} options={DURASI} labels={DURASI_LEGEND} />
         <StatusBar rows={warehouse.dw3.pivot} kategori={warehouse.dw3.kategori} labels={DURASI_LEGEND} />
         <OlapColumns rows={warehouse.dw3.pivot} kategori={warehouse.dw3.kategori} title="Jumlah TA menurut lama pengerjaan" labels={DURASI_LEGEND} />
-        <OlapPivot rows={warehouse.dw3.pivot} kategori={warehouse.dw3.kategori} baris={baris} caption="Lama penyelesaian per prodi dan semester mulai" drillHref={drillHref("dw3")} legend={DURASI_LEGEND} kolomTambahan={f.durasi ? undefined : persenSelesai(warehouse.dw3.selesai)} />
+        <OlapPivot rows={warehouse.dw3.pivot} kategori={warehouse.dw3.kategori} baris={baris} caption="Lama penyelesaian per prodi dan semester mulai" drillHref={drillHref("dw3")} legend={DURASI_LEGEND} />
         {drill?.dw === "dw3" && warehouse.detail ? <DrillPanel title={`${drill.prodi} · ${DURASI_LEGEND[drill.kategori as keyof typeof DURASI_LEGEND]}`} close={closeDrill("dw3")}
           head={["NIM", "Mahasiswa", "Angkatan", "Mulai", "Selesai", "Lama (semester)"]}
           rows={(warehouse.detail as Awaited<ReturnType<typeof penyelesaianDetail>>).map((r) => [r.nim ?? "—", r.nama, String(r.angkatan ?? "—"), formatJakartaDate(r.tanggal_mulai), r.tanggal_selesai ? formatJakartaDate(r.tanggal_selesai) : "—", String(r.durasi_semester)])} /> : null}
@@ -214,17 +214,6 @@ function PerformaDosen({ rows: semua, sort, prodi, prodiList, lockProdi, href }:
       <td>{fmt(d.jam)} jam</td>
     </tr>)}</tbody>
   </table></div></>;
-}
-
-/** Kolom "% selesai" per semester mulai untuk pivot DW3. */
-function persenSelesai(rows: { per_key: number; total: number; selesai: number }[]) {
-  const total = rows.reduce((sum, r) => sum + r.total, 0);
-  const selesai = rows.reduce((sum, r) => sum + r.selesai, 0);
-  return {
-    label: "Selesai",
-    nilai: (key: string) => { const r = rows.find((x) => String(x.per_key) === key); return `${r?.selesai ?? 0} (${pct(r?.selesai ?? 0, r?.total ?? 0)})`; },
-    total: `${selesai} (${pct(selesai, total)})`,
-  };
 }
 
 /** Status semua TA dalam satu bar: proporsi tiap kategori lama pengerjaan. */

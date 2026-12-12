@@ -161,10 +161,7 @@ export async function penyelesaian(dw: PrismaClient, f: Filter) {
   const pivot = await dw.$queryRaw<PivotRow[]>`SELECT ${per.select}, p.kode_prodi AS prodi, k.kategori_durasi AS kategori, count(*)::int AS n
     ${PENYELESAIAN} ${where(f, [Prisma.sql`k.kategori_durasi IN (${Prisma.join(kategori)})`])}
     GROUP BY ${per.group}, p.kode_prodi, k.kategori_durasi ORDER BY 1`;
-  const selesai = await dw.$queryRaw<{ per_key: number; total: number; selesai: number }[]>`
-    SELECT ${per.select}, count(*)::int AS total, sum(f.jumlah_selesai)::int AS selesai
-    ${PENYELESAIAN} ${where(f, [Prisma.sql`k.kategori_durasi IN (${Prisma.join(kategori)})`])} GROUP BY ${per.group} ORDER BY 1`;
-  return { pivot, kategori, selesai };
+  return { pivot, kategori };
 }
 
 export function penyelesaianDetail(dw: PrismaClient, f: Filter, perKey: number, prodi: string, kategori: string) {
