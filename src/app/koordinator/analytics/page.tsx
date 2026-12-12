@@ -128,8 +128,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/koordi
         <SectionFilter params={params} name="durasi" label="Lama pengerjaan" anchor="dw3" value={f.durasi} options={DURASI} labels={DURASI_LEGEND} />
         <StatusBar rows={warehouse.dw3.pivot} kategori={warehouse.dw3.kategori} labels={DURASI_LEGEND} />
         <OlapColumns rows={warehouse.dw3.pivot} kategori={warehouse.dw3.kategori} title="Jumlah TA menurut lama pengerjaan" labels={DURASI_LEGEND} />
-        <OlapPivot rows={warehouse.dw3.pivot} kategori={warehouse.dw3.kategori} baris={baris} caption="Lama penyelesaian per prodi dan semester mulai" drillHref={drillHref("dw3")} legend={DURASI_LEGEND} />
-        <StatusSemesterMulai rows={warehouse.dw3.pivot} selesai={warehouse.dw3.selesai} kategori={warehouse.dw3.kategori} labels={DURASI_LEGEND} />
+        <OlapPivot rows={warehouse.dw3.pivot} kategori={warehouse.dw3.kategori} baris={baris} caption="Lama penyelesaian per prodi dan semester mulai" drillHref={drillHref("dw3")} legend={DURASI_LEGEND} kolomTambahan={persenSelesai(warehouse.dw3.selesai)} />
         {drill?.dw === "dw3" && warehouse.detail ? <DrillPanel title={`${drill.prodi} · ${DURASI_LEGEND[drill.kategori as keyof typeof DURASI_LEGEND]}`} close={closeDrill("dw3")}
           head={["NIM", "Mahasiswa", "Angkatan", "Mulai", "Selesai", "Lama (semester)"]}
           rows={(warehouse.detail as Awaited<ReturnType<typeof penyelesaianDetail>>).map((r) => [r.nim ?? "—", r.nama, String(r.angkatan ?? "—"), formatJakartaDate(r.tanggal_mulai), r.tanggal_selesai ? formatJakartaDate(r.tanggal_selesai) : "—", String(r.durasi_semester)])} /> : null}
@@ -210,26 +209,15 @@ function PerformaDosen({ rows, sort, href }: {
   </table></div>;
 }
 
-/** Ringkasan per semester mulai: jumlah TA per kategori dan persentase yang sudah selesai. */
-function StatusSemesterMulai({ rows, selesai, kategori, labels }: {
-  rows: { per_key: number; per_label: string; kategori: string; n: number }[]; selesai: { per_key: number; total: number; selesai: number }[];
-  kategori: string[]; labels: Record<string, string>;
-}) {
-  if (!selesai.length) return null;
-  const periods = [...new Map(rows.map((r) => [r.per_key, r.per_label])).entries()].sort((a, b) => a[0] - b[0]);
-  const n = (key: number | null, k: string) => rows.filter((r) => (key === null || r.per_key === key) && r.kategori === k).reduce((sum, r) => sum + r.n, 0);
-  const total = selesai.reduce((sum, s) => sum + s.total, 0);
-  const done = selesai.reduce((sum, s) => sum + s.selesai, 0);
-  const nama = (k: string) => labels[k]?.replace(/ \(.*\)$/, "") ?? kategoriLabel(k);
-  return <div className="overflow-x-auto"><table className="olap-table w-full">
-    <caption>Status TA menurut semester mulai</caption>
-    <thead><tr><th>Semester mulai</th><th>Jumlah TA</th>{kategori.map((k) => <th key={k}>{nama(k)}</th>)}<th>% selesai</th></tr></thead>
-    <tbody>{periods.map(([key, label]) => {
-      const s = selesai.find((x) => x.per_key === key);
-      return <tr key={key}><th scope="row">{label}</th><td>{s?.total ?? 0}</td>{kategori.map((k) => <td key={k}>{n(key, k)}</td>)}<td>{pct(s?.selesai ?? 0, s?.total ?? 0)}</td></tr>;
-    })}</tbody>
-    <tfoot><tr><th scope="row">Total</th><td>{total}</td>{kategori.map((k) => <td key={k}>{n(null, k)}</td>)}<td>{pct(done, total)}</td></tr></tfoot>
-  </table></div>;
+/** Kolom "% selesai" per semester mulai untuk pivot DW3. */
+function persenSelesai(rows: { per_key: number; total: number; selesai: number }[]) {
+  const total = rows.reduce((sum, r) => sum + r.total, 0);
+  const selesai = rows.reduce((sum, r) => sum + r.selesai, 0);
+  return {
+    label: "% selesai",
+    nilai: (key: string) => { const r = rows.find((x) => String(x.per_key) === key); return pct(r?.selesai ?? 0, r?.total ?? 0); },
+    total: pct(selesai, total),
+  };
 }
 
 /** Status semua TA dalam satu bar: proporsi tiap kategori lama pengerjaan. */
