@@ -98,14 +98,15 @@ export function OlapPivot({ rows, kategori, baris, caption, drillHref, legend, s
             {persenKategori ? <td>{persen(groups.reduce((sum, g) => sum + columnTotal(g.key, persenKategori), 0), grandTotal)}</td> : null}
             {kolomTambahan ? <td>{kolomTambahan.total}</td> : null}
           </tr>
-          <tr className="olap-pivot-pct">
+          {/* Satu kategori saja (difilter) selalu 100% per prodi, jadi baris persentase disembunyikan. */}
+          {kategori.length > 1 ? <tr className="olap-pivot-pct">
             <th scope="row">Persentase</th>
             {groups.map((g) => [...kategori.map((k) => <td key={`${g.key}-${k}`}>{persen(columnTotal(g.key, k), groupTotal(g.key))}</td>),
               kolomGrup ? <td key={`${g.key}-grup`} className="olap-pivot-grup" /> : null])}
             <td />
             {persenKategori ? <td /> : null}
             {kolomTambahan ? <td /> : null}
-          </tr>
+          </tr> : null}
         </tfoot> : null}
       </table>
     </div>
