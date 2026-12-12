@@ -6,23 +6,43 @@ import { PenggunaForm } from "@/components/admin/pengguna-form";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import type { Prisma } from "@prisma/client";
+
+const ROLES = { MAHASISWA: "Mahasiswa", DOSEN: "Dosen", KOORDINATOR: "Koordinator" } as const;
+const SORTS = {
+  "nama-asc": { label: "Nama A-Z", orderBy: { nama: "asc" } },
+  "nama-desc": { label: "Nama Z-A", orderBy: { nama: "desc" } },
+  "nim-asc": { label: "NIM/NIP terkecil", orderBy: { nimNip: { sort: "asc", nulls: "last" } } },
+  "nim-desc": { label: "NIM/NIP terbesar", orderBy: { nimNip: { sort: "desc", nulls: "last" } } },
+  terbaru: { label: "Terbaru ditambahkan", orderBy: { createdAt: "desc" } },
+} satisfies Record<string, { label: string; orderBy: Prisma.PenggunaOrderByWithRelationInput }>;
+const text = (value: string | string[] | undefined) => (typeof value === "string" ? value.trim() : "");
 
 export default async function PenggunaPage({ searchParams }: PageProps<"/koordinator/pengguna">) {
   await requireAdmin();
 
   const params = await searchParams;
-  const query = typeof params.q === "string" ? params.q.trim() : "";
+  const query = text(params.q);
+  const role = text(params.role);
+  const prodi = text(params.prodi);
+  const status = text(params.status);
+  const sort = text(params.sort) in SORTS ? (text(params.sort) as keyof typeof SORTS) : "nama-asc";
+  const where: Prisma.PenggunaWhereInput = {
+    ...(query ? {
+      OR: [
+        { nama: { contains: query, mode: "insensitive" } },
+        { email: { contains: query, mode: "insensitive" } },
+        { nimNip: { contains: query, mode: "insensitive" } },
+      ],
+    } : {}),
+    // Akun ADMIN lama ikut tampil di filter Koordinator karena admin sudah digabung.
+    ...(role === "KOORDINATOR" ? { role: { in: ["KOORDINATOR", "ADMIN"] } } : role in ROLES ? { role: role as keyof typeof ROLES } : {}),
+    ...(prodi ? { prodi: { kode: prodi } } : {}),
+    ...(status === "ACTIVE" || status === "INACTIVE" ? { status } : {}),
+  };
   const [users, prodis] = await Promise.all([
     prisma.pengguna.findMany({
-      where: query
-        ? {
-            OR: [
-              { nama: { contains: query, mode: "insensitive" } },
-              { email: { contains: query, mode: "insensitive" } },
-              { nimNip: { contains: query, mode: "insensitive" } },
-            ],
-          }
-        : undefined,
+      where,
       select: {
         id: true,
         nama: true,
@@ -32,7 +52,7 @@ export default async function PenggunaPage({ searchParams }: PageProps<"/koordin
         status: true,
         prodi: { select: { kode: true } },
       },
-      orderBy: { nama: "asc" },
+      orderBy: [SORTS[sort].orderBy, { nama: "asc" }],
     }),
     prisma.prodi.findMany({
       select: { id: true, kode: true, nama: true },
@@ -51,12 +71,17 @@ export default async function PenggunaPage({ searchParams }: PageProps<"/koordin
       </section>
       <section className="rounded-lg border border-slate-200 bg-white p-5">
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <h2 className="text-lg font-semibold">Daftar pengguna</h2>
-          <form className="flex gap-2">
-            <div><label htmlFor="q" className="sr-only">Cari pengguna</label><input id="q" name="q" defaultValue={query} placeholder="Nama, email, NIM/NIP" className="rounded border border-slate-300 px-3 py-2" /></div>
-            <button className="rounded border border-slate-300 px-3 py-2">Cari</button>
-          </form>
+          <h2 className="text-lg font-semibold">Daftar pengguna <span className="text-sm font-normal text-slate-500">({users.length})</span></h2>
         </div>
+        <form className="mb-4 flex flex-wrap items-end gap-2 text-sm">
+          <label className="grid gap-1">Cari<input name="q" defaultValue={query} placeholder="Nama, email, NIM/NIP" className="rounded border border-slate-300 px-3 py-2" /></label>
+          <label className="grid gap-1">Role<select name="role" defaultValue={role} className="rounded border border-slate-300 px-3 py-2"><option value="">Semua</option>{Object.entries(ROLES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+          <label className="grid gap-1">Prodi<select name="prodi" defaultValue={prodi} className="rounded border border-slate-300 px-3 py-2"><option value="">Semua</option>{prodis.map((p) => <option key={p.id} value={p.kode}>{p.kode}</option>)}</select></label>
+          <label className="grid gap-1">Status<select name="status" defaultValue={status} className="rounded border border-slate-300 px-3 py-2"><option value="">Semua</option><option value="ACTIVE">Aktif</option><option value="INACTIVE">Nonaktif</option></select></label>
+          <label className="grid gap-1">Urutkan<select name="sort" defaultValue={sort} className="rounded border border-slate-300 px-3 py-2">{Object.entries(SORTS).map(([v, s]) => <option key={v} value={v}>{s.label}</option>)}</select></label>
+          <button className="rounded bg-blue-700 px-4 py-2 text-white">Terapkan</button>
+          <Link href="/koordinator/pengguna" className="rounded border border-slate-300 px-4 py-2">Reset</Link>
+        </form>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[800px] text-left text-sm">
             <thead><tr className="border-b"><th className="p-2">Nama</th><th className="p-2">Email</th><th className="p-2">Role</th><th className="p-2">NIM/NIP</th><th className="p-2">Prodi</th><th className="p-2">Status</th><th className="p-2">Aksi</th></tr></thead>
