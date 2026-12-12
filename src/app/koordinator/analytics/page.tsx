@@ -101,7 +101,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/koordi
         <SectionFilter params={params} name="risiko" label="Risiko" anchor="dw1" value={f.risiko} options={RISIKO} />
         <OlapColumns rows={warehouse.dw1.pivot} kategori={warehouse.dw1.kategori} title="Jumlah TA per tingkat risiko" />
         <OlapPivot rows={warehouse.dw1.pivot} kategori={warehouse.dw1.kategori} baris={baris} caption="Distribusi risiko per prodi dan periode"
-          drillHref={drillHref("dw1")} persenKategori={warehouse.dw1.kategori.length > 1 ? "TINGGI" : undefined} />
+          drillHref={drillHref("dw1")} />
         {drill?.dw === "dw1" && warehouse.detail ? <DrillPanel title={`${drill.prodi} · ${kategoriLabel(drill.kategori)}`} close={closeDrill("dw1")}
           head={["NIM", "Mahasiswa", "Angkatan", "Periode", "Status TA", "Progres", "Hari tanpa aktivitas"]}
           rows={(warehouse.detail as Awaited<ReturnType<typeof progresDetail>>).map((r) => [r.nim ?? "—", r.nama, String(r.angkatan ?? "—"), r.periode, r.status, `${fmt(r.persen_progres)}%`, fmt(r.hari_tanpa_aktivitas, 0)])} /> : null}
@@ -130,7 +130,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/koordi
         <SectionFilter params={params} name="durasi" label="Lama pengerjaan" anchor="dw3" value={f.durasi} options={DURASI} labels={DURASI_LEGEND} />
         <StatusBar rows={warehouse.dw3.pivot} kategori={warehouse.dw3.kategori} labels={DURASI_LEGEND} />
         <OlapColumns rows={warehouse.dw3.pivot} kategori={warehouse.dw3.kategori} title="Jumlah TA menurut lama pengerjaan" labels={DURASI_LEGEND} />
-        <OlapPivot rows={warehouse.dw3.pivot} kategori={warehouse.dw3.kategori} baris={baris} caption="Lama penyelesaian per prodi dan semester mulai" drillHref={drillHref("dw3")} legend={DURASI_LEGEND} kolomTambahan={persenSelesai(warehouse.dw3.selesai)} />
+        <OlapPivot rows={warehouse.dw3.pivot} kategori={warehouse.dw3.kategori} baris={baris} caption="Lama penyelesaian per prodi dan semester mulai" drillHref={drillHref("dw3")} legend={DURASI_LEGEND} kolomTambahan={f.durasi ? undefined : persenSelesai(warehouse.dw3.selesai)} />
         {drill?.dw === "dw3" && warehouse.detail ? <DrillPanel title={`${drill.prodi} · ${DURASI_LEGEND[drill.kategori as keyof typeof DURASI_LEGEND]}`} close={closeDrill("dw3")}
           head={["NIM", "Mahasiswa", "Angkatan", "Mulai", "Selesai", "Lama (semester)"]}
           rows={(warehouse.detail as Awaited<ReturnType<typeof penyelesaianDetail>>).map((r) => [r.nim ?? "—", r.nama, String(r.angkatan ?? "—"), formatJakartaDate(r.tanggal_mulai), r.tanggal_selesai ? formatJakartaDate(r.tanggal_selesai) : "—", String(r.durasi_semester)])} /> : null}
@@ -244,7 +244,7 @@ function jumlahBimbingan(rows: { per_key: number; prodi: string; n: number }[]) 
   const n = (key: string | null, prodi: string | null) =>
     rows.filter((r) => (key === null || String(r.per_key) === key) && (prodi === null || r.prodi === prodi)).reduce((sum, r) => sum + r.n, 0);
   return {
-    label: "Bimbingan",
+    label: "Sesi bimbingan",
     nilai: (key: string, prodi: string) => `${n(key, prodi)} (${pct(n(key, prodi), n(key, null))})`,
     total: (prodi: string) => `${n(null, prodi)} (${pct(n(null, prodi), n(null, null))})`,
   };

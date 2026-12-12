@@ -102,7 +102,7 @@ export function OlapPivot({ rows, kategori, baris, caption, drillHref, legend, s
             <th scope="row">Persentase</th>
             {groups.map((g) => [...kategori.map((k) => <td key={`${g.key}-${k}`}>{persen(columnTotal(g.key, k), groupTotal(g.key))}</td>),
               kolomGrup ? <td key={`${g.key}-grup`} className="olap-pivot-grup" /> : null])}
-            <td>{grandTotal ? "100%" : "—"}</td>
+            <td />
             {persenKategori ? <td /> : null}
             {kolomTambahan ? <td /> : null}
           </tr>
