@@ -83,7 +83,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/koordi
             {warehouse.options.refresh ? <>Data terakhir diperbarui {formatJakartaDateTime(warehouse.options.refresh.finished_at)}</> : "Belum ada data."}
           </p>
         </div>
-        <form className="olap-filter" method="get">
+        <form key={JSON.stringify(f)} className="olap-filter" method="get">
           <label>Tahun akademik<select name="tahun" defaultValue={f.tahun ?? ""}><option value="">Semua</option>{warehouse.options.tahun.map((t) => <option key={t} value={t}>{t}/{t + 1}</option>)}</select></label>
           <label>Semester<select name="semester" defaultValue={f.semester ?? ""}><option value="">Semua</option><option value="1">Ganjil</option><option value="2">Genap</option></select></label>
           <label>Prodi<select name="prodi" defaultValue={f.prodi ?? ""}><option value="">Semua</option>{warehouse.options.prodi.map((p) => <option key={p} value={p}>{p}</option>)}</select></label>
@@ -251,7 +251,7 @@ function SectionFilter({ params, name, label, anchor, value, options, labels }: 
   params: Params; name: string; label: string; anchor: string; value: string | null;
   options: readonly string[]; labels?: Record<string, string>;
 }) {
-  return <form method="get" action={`/koordinator/analytics#${anchor}`} className="section-filter">
+  return <form key={value ?? ""} method="get" action={`/koordinator/analytics#${anchor}`} className="section-filter">
     {KEYS.filter((k) => k !== name && typeof params[k] === "string" && params[k]).map((k) => <input key={k} type="hidden" name={k} value={params[k] as string} />)}
     <label>{label}<select name={name} defaultValue={value ?? ""}><option value="">Semua</option>{options.map((v) => <option key={v} value={v}>{labels?.[v] ?? kategoriLabel(v)}</option>)}</select></label>
     <button className="rounded border border-slate-300 px-3 py-1.5">Terapkan</button>

@@ -73,7 +73,7 @@ export default async function PenggunaPage({ searchParams }: PageProps<"/koordin
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <h2 className="text-lg font-semibold">Daftar pengguna <span className="text-sm font-normal text-slate-500">({users.length})</span></h2>
         </div>
-        <form className="mb-4 flex flex-wrap items-end gap-2 text-sm">
+        <form key={`${query}|${role}|${prodi}|${status}|${sort}`} className="mb-4 flex flex-wrap items-end gap-2 text-sm">
           <label className="grid gap-1">Cari<input name="q" defaultValue={query} placeholder="Nama, email, NIM/NIP" className="rounded border border-slate-300 px-3 py-2" /></label>
           <label className="grid gap-1">Role<select name="role" defaultValue={role} className="rounded border border-slate-300 px-3 py-2"><option value="">Semua</option>{Object.entries(ROLES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
           <label className="grid gap-1">Prodi<select name="prodi" defaultValue={prodi} className="rounded border border-slate-300 px-3 py-2"><option value="">Semua</option>{prodis.map((p) => <option key={p.id} value={p.kode}>{p.kode}</option>)}</select></label>
