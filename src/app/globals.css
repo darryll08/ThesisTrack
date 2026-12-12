@@ -344,6 +344,25 @@ a[aria-current] .nav-icon { border-color: #ffffff40; background: #ffffff12; colo
 .status-bar-track span { display: grid; place-items: center; min-width: 28px; color: #172a3a; font-size: 12px; font-weight: 600; font-variant-numeric: lining-nums tabular-nums; }
 .status-bar-pct { display: flex; color: #6b777e; font-size: 11px; }
 .status-bar-pct span { min-width: 28px; text-align: center; }
+.dosen-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.dosen-table th { padding: 0; border-bottom: 1px solid #d9dfdd; background: #f4f5f1; text-align: left; }
+.dosen-table th a { display: flex; align-items: center; gap: 6px; padding: 10px 12px; color: #4c606b; font-size: 11px; font-weight: 700; letter-spacing: .6px; text-decoration: none; text-transform: uppercase; }
+.dosen-table th a span { color: #a3adb2; font-size: 10px; }
+.dosen-table th a:hover, .dosen-table th a.is-aktif { color: #172a3a; }
+.dosen-table th a.is-aktif span { color: #2f2766; }
+.dosen-table td { padding: 10px 12px; border-bottom: 1px solid #eef1ef; color: #34444e; font-variant-numeric: lining-nums tabular-nums; vertical-align: middle; }
+.dosen-table tbody tr:hover { background: #f8f9f7; }
+.dosen-table td:not(:first-child) { white-space: nowrap; }
+.dosen-table td:first-child { color: #172a3a; font-weight: 600; }
+.dosen-table small { color: #6b777e; }
+.dosen-rank { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 10px; border-radius: 50%; background: #eef1ef; color: #51616a; font-size: 11px; font-weight: 600; }
+.dosen-bar { display: inline-block; width: 70px; height: 7px; margin-right: 8px; border-radius: 3px; background: #eef1ef; vertical-align: middle; }
+.dosen-bar i { display: block; height: 100%; border-radius: 3px; background: hsl(252 40% 64% / .7); }
+.dosen-bar.is-bimbingan i { background: hsl(205 55% 62% / .75); }
+.dosen-pill { display: inline-block; padding: 3px 9px; border-radius: 999px; background: #eef1ef; font-size: 12px; font-weight: 600; }
+.dosen-pill.is-cepat { background: hsl(142 40% 52% / .2); color: #1f5f39; }
+.dosen-pill.is-sedang { background: hsl(43 85% 55% / .25); color: #7a5a0c; }
+.dosen-pill.is-lambat { background: hsl(0 65% 62% / .2); color: #8a2a2a; }
 .ta-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 16px; }
 .ta-summary .ta-card { width: auto; }
 .ta-bars { display: grid; align-content: start; gap: 9px; padding: 20px 24px; border: 1px solid #d9dfdd; border-radius: 6px; background: #fff; }

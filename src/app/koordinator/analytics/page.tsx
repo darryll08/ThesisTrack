@@ -9,7 +9,7 @@ import {
   penyelesaianDetail, performaDosen, progres, progresDetail, ringkasanTa, type Filter,
 } from "@/lib/dw/queries";
 
-const KEYS = ["tahun", "semester", "prodi", "angkatan", "risiko", "frekuensi", "durasi"] as const;
+const KEYS = ["tahun", "semester", "prodi", "angkatan", "risiko", "frekuensi", "durasi", "dsort"] as const;
 const fmt = (value: number | null | undefined, digits = 1) =>
   value === null || value === undefined ? "—" : value.toLocaleString("id-ID", { maximumFractionDigits: digits });
 const pct = (part: number, whole: number) => (whole ? `${fmt((part / whole) * 100)}%` : "—");
@@ -120,10 +120,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/koordi
 
       <section id="dosen" className="olap-panel">
         <div className="section-title"><p className="eyebrow">DOSEN</p><h2>Performa Dosen</h2></div>
-        {warehouse.dosen.length ? <div className="overflow-x-auto"><table className="olap-table w-full">
-          <thead><tr><th>Dosen</th><th>Mahasiswa dibimbing</th><th>Bimbingan</th><th>Diminta revisi</th><th>Rata-rata lama review (jam)</th></tr></thead>
-          <tbody>{warehouse.dosen.map((d) => <tr key={d.nama_dosen}><th scope="row">{d.nama_dosen}</th><td>{d.mahasiswa}</td><td>{d.bimbingan}</td><td>{d.revisi} ({pct(d.revisi, d.bimbingan)})</td><td>{fmt(d.jam)}</td></tr>)}</tbody>
-        </table></div> : <p className="text-sm text-slate-600">Tidak ada data untuk filter ini.</p>}
+        <PerformaDosen rows={warehouse.dosen} sort={typeof params.dsort === "string" ? params.dsort : "bimbingan-desc"} href={(dsort) => `${hrefWith(params, { dsort })}#dosen`} />
       </section>
 
       <section id="dw3" className="olap-panel">
@@ -173,6 +170,45 @@ function Bars({ title, rows, total }: { title: string; rows: { label: string; n:
     </div>)}
     {!rows.length ? <p className="text-sm text-slate-600">Tidak ada data.</p> : null}
   </div>;
+}
+
+const DOSEN_KOLOM = [
+  { key: "nama", label: "Dosen" }, { key: "mahasiswa", label: "Mahasiswa dibimbing" }, { key: "bimbingan", label: "Bimbingan" },
+  { key: "revisi", label: "Diminta revisi" }, { key: "jam", label: "Rata-rata lama review" },
+] as const;
+
+/** Tabel dosen yang bisa diurutkan per kolom; angka diberi bar dan warna agar mudah dibandingkan. */
+function PerformaDosen({ rows, sort, href }: {
+  rows: Awaited<ReturnType<typeof performaDosen>>; sort: string; href: (dsort: string) => string;
+}) {
+  if (!rows.length) return <p className="text-sm text-slate-600">Tidak ada data untuk filter ini.</p>;
+  const [key, dir] = sort.split("-") as [string, string];
+  const value = (r: (typeof rows)[number]) =>
+    key === "nama" ? r.nama_dosen : key === "revisi" ? (r.bimbingan ? r.revisi / r.bimbingan : 0) : key === "jam" ? r.jam ?? 0 : key === "mahasiswa" ? r.mahasiswa : r.bimbingan;
+  const sorted = [...rows].sort((a, b) => {
+    const [x, y] = [value(a), value(b)];
+    const cmp = typeof x === "string" ? x.localeCompare(y as string, "id") : x - (y as number);
+    return dir === "asc" ? cmp : -cmp;
+  });
+  const maxBimbingan = Math.max(...rows.map((r) => r.bimbingan));
+  const maxMahasiswa = Math.max(...rows.map((r) => r.mahasiswa));
+  const nada = (jam: number | null) => (jam === null ? "" : jam <= 12 ? "is-cepat" : jam <= 48 ? "is-sedang" : "is-lambat");
+  return <div className="overflow-x-auto"><table className="dosen-table">
+    <thead><tr>{DOSEN_KOLOM.map((c) => {
+      const aktif = key === c.key;
+      const next = aktif && dir === "desc" ? "asc" : aktif ? "desc" : c.key === "nama" ? "asc" : "desc";
+      return <th key={c.key} aria-sort={aktif ? (dir === "asc" ? "ascending" : "descending") : "none"}>
+        <Link href={href(`${c.key}-${next}`)} scroll={false} className={aktif ? "is-aktif" : ""}>{c.label}<span aria-hidden="true">{aktif ? (dir === "asc" ? "▲" : "▼") : "↕"}</span></Link>
+      </th>;
+    })}</tr></thead>
+    <tbody>{sorted.map((d, i) => <tr key={d.nama_dosen}>
+      <td><span className="dosen-rank">{i + 1}</span>{d.nama_dosen}</td>
+      <td><span className="dosen-bar"><i style={{ width: `${(d.mahasiswa / maxMahasiswa) * 100}%` }} /></span>{d.mahasiswa}</td>
+      <td><span className="dosen-bar is-bimbingan"><i style={{ width: `${(d.bimbingan / maxBimbingan) * 100}%` }} /></span>{d.bimbingan}</td>
+      <td>{d.revisi} <small>({pct(d.revisi, d.bimbingan)})</small></td>
+      <td><span className={`dosen-pill ${nada(d.jam)}`}>{fmt(d.jam)} jam</span></td>
+    </tr>)}</tbody>
+  </table></div>;
 }
 
 /** Status semua TA dalam satu bar: proporsi tiap kategori lama pengerjaan. */
