@@ -26,10 +26,12 @@ type Props = {
   legend?: Record<string, string>;
   /** Baris total dan persentase; dimatikan bila angka lintas periode tidak boleh dijumlahkan. */
   showTotal?: boolean;
+  /** Kategori yang persentasenya ditampilkan sebagai kolom tambahan di kanan Total (mis. TINGGI). */
+  persenKategori?: string;
 };
 
 /** Tabel silang periode × prodi × kategori (pivot), seperti Tabel 3, 5, dan 7 laporan. Setiap angka bisa di-drill-down. */
-export function OlapPivot({ rows, kategori, baris, caption, drillHref, legend, showTotal = true }: Props) {
+export function OlapPivot({ rows, kategori, baris, caption, drillHref, legend, showTotal = true, persenKategori }: Props) {
   if (!rows.length) return <p className="py-4 text-sm text-slate-600">Tidak ada data untuk filter ini.</p>;
   const periods = [...new Map(rows.map((r) => [r.per_key, r.per_label])).entries()].sort((a, b) => a[0] - b[0]);
   const prodis = [...new Set(rows.map((r) => r.prodi))].sort();
@@ -56,7 +58,6 @@ export function OlapPivot({ rows, kategori, baris, caption, drillHref, legend, s
 
   return (
     <div className="overflow-x-auto">
-      {legend ? <p className="olap-legend">{kategori.map((k) => <span key={k}><i style={{ background: warna(k, 0.75) }} />{legend[k] ?? kategoriLabel(k)}</span>)}</p> : null}
       <table className="olap-pivot w-full text-sm">
         <caption className="sr-only">{caption}</caption>
         <thead>
@@ -64,6 +65,7 @@ export function OlapPivot({ rows, kategori, baris, caption, drillHref, legend, s
             <th rowSpan={2} scope="col">{byProdi ? "Program studi" : "Periode"}</th>
             {groups.map((g) => <th key={g.key} colSpan={kategori.length} scope="colgroup">{g.label}</th>)}
             <th rowSpan={2} scope="col">Total</th>
+            {persenKategori ? <th rowSpan={2} scope="col">% {header(persenKategori)}</th> : null}
           </tr>
           <tr>{groups.map((g) => kategori.map((k) => <th key={`${g.key}-${k}`} scope="col">{header(k)}</th>))}</tr>
         </thead>
@@ -76,6 +78,7 @@ export function OlapPivot({ rows, kategori, baris, caption, drillHref, legend, s
                 return <td key={`${g.key}-${k}`} style={heat(c.n, k)}>{c.n ? <Link href={drillHref(c.perKey, c.prodi, k)} title="Lihat daftar mahasiswa">{c.n}<ArrowUpRight size={9} strokeWidth={2.5} aria-hidden="true" /></Link> : <span className="text-slate-400">0</span>}</td>;
               }))}
               <td className="font-semibold">{rowTotal(r.key)}</td>
+              {persenKategori ? <td>{persen(groups.reduce((sum, g) => sum + cell(r.key, g.key, persenKategori).n, 0), rowTotal(r.key))}</td> : null}
             </tr>
           ))}
         </tbody>
@@ -84,11 +87,13 @@ export function OlapPivot({ rows, kategori, baris, caption, drillHref, legend, s
             <th scope="row">Total</th>
             {groups.map((g) => kategori.map((k) => <td key={`${g.key}-${k}`}>{columnTotal(g.key, k)}</td>))}
             <td>{grandTotal}</td>
+            {persenKategori ? <td>{persen(groups.reduce((sum, g) => sum + columnTotal(g.key, persenKategori), 0), grandTotal)}</td> : null}
           </tr>
           <tr className="olap-pivot-pct">
             <th scope="row">Persentase</th>
             {groups.map((g) => kategori.map((k) => <td key={`${g.key}-${k}`}>{persen(columnTotal(g.key, k), groupTotal(g.key))}</td>))}
             <td>{grandTotal ? "100%" : "—"}</td>
+            {persenKategori ? <td /> : null}
           </tr>
         </tfoot> : null}
       </table>
