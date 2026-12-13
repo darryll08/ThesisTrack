@@ -53,6 +53,11 @@ export async function persistSchedule(
   if (!(input.jamSelesai > input.jamMulai)) {
     throw new SchedulingError("Jam selesai harus setelah jam mulai.");
   }
+  // tanggal = tengah malam UTC tanggal kalender, jamMulai = jam di 1970-01-01 UTC; keduanya waktu Jakarta (UTC+7).
+  const mulai = input.tanggal.getTime() + input.jamMulai.getTime() - 7 * 3_600_000;
+  if (mulai < Date.now()) {
+    throw new SchedulingError("Jadwal ujian tidak boleh di waktu yang sudah lewat.");
+  }
 
   const [tugasAkhir, ruangan] = await Promise.all([
     tx.tugasAkhir.findFirst({

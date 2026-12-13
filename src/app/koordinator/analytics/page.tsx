@@ -14,8 +14,8 @@ const fmt = (value: number | null | undefined, digits = 1) =>
   value === null || value === undefined ? "—" : value.toLocaleString("id-ID", { maximumFractionDigits: digits });
 const pct = (part: number, whole: number) => (whole ? `${fmt((part / whole) * 100)}%` : "—");
 const DURASI_LEGEND = {
-  "1 semester": "Tepat waktu (1 semester, 0-4 bulan)", "2 semester": "Terlambat (2 semester, 4-8 bulan)",
-  GAGAL: "Gagal (3 semester atau lebih, > 8 bulan)", MASIH_BERJALAN: "Masih berjalan",
+  "1 semester": "1 semester", "2 semester": "2 semester",
+  GAGAL: "≥ 3 semester", MASIH_BERJALAN: "Masih berjalan",
 };
 
 type Params = Record<string, string | string[] | undefined>;
@@ -176,7 +176,7 @@ function Bars({ title, rows, total }: { title: string; rows: { label: string; n:
 
 const DOSEN_KOLOM = [
   { key: "nama", label: "Dosen" }, { key: "prodi", label: "Prodi" }, { key: "mahasiswa", label: "Mahasiswa dibimbing" }, { key: "bimbingan", label: "Bimbingan" },
-  { key: "revisi", label: "Diminta revisi" }, { key: "jam", label: "Rata-rata lama review" },
+  { key: "revisi", label: "Bimbingan direvisi" }, { key: "jam", label: "Rata-rata lama review" },
 ] as const;
 
 /** Tabel dosen yang bisa diurutkan per kolom. */
