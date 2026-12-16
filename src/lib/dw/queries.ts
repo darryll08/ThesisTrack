@@ -171,6 +171,29 @@ export function penyelesaianDetail(dw: PrismaClient, f: Filter, perKey: number, 
     ORDER BY f.durasi_semester DESC, m.nama_mahasiswa LIMIT 200`;
 }
 
+/** Pilihan kartu ringkasan dari URL: "semua", "status:selesai", "status:belum", "prodi:TSD", "angkatan:2021" ("-" = tanpa angkatan). */
+export function parseRingkasan(value: string | string[] | undefined) {
+  const match = one(value)?.match(/^(?:(semua)|(status):(selesai|belum)|(prodi):([A-Za-z0-9_-]{1,20})|(angkatan):(\d{4}|-))$/);
+  if (!match) return null;
+  const [, semua, status, nilaiStatus, prodi, nilaiProdi, , nilaiAngkatan] = match;
+  if (semua) return { jenis: "semua" as const, nilai: "" };
+  if (status) return { jenis: "status" as const, nilai: nilaiStatus };
+  if (prodi) return { jenis: "prodi" as const, nilai: nilaiProdi };
+  return { jenis: "angkatan" as const, nilai: nilaiAngkatan };
+}
+export type PilihanRingkasan = NonNullable<ReturnType<typeof parseRingkasan>>;
+
+/** Drill-down kartu ringkasan: daftar mahasiswa di balik satu angka, mengikuti filter halaman. */
+export function ringkasanDetail(dw: PrismaClient, f: Filter, pilihan: PilihanRingkasan) {
+  const { jenis, nilai } = pilihan;
+  const extra = jenis === "status" ? [Prisma.sql`f.jumlah_selesai = ${nilai === "selesai" ? 1 : 0}`]
+    : jenis === "prodi" ? [Prisma.sql`p.kode_prodi = ${nilai}`]
+      : jenis === "angkatan" ? [nilai === "-" ? Prisma.sql`m.angkatan IS NULL` : Prisma.sql`m.angkatan = ${Number(nilai)}`] : [];
+  return dw.$queryRaw<{ nim: string | null; nama: string; prodi: string; angkatan: number | null; mulai: string; selesai: number; durasi_semester: number }[]>`
+    SELECT m.nim, m.nama_mahasiswa AS nama, p.kode_prodi AS prodi, m.angkatan, w.nama_semester AS mulai, f.jumlah_selesai AS selesai, f.durasi_semester
+    ${PENYELESAIAN} ${where(f, extra)} ORDER BY p.kode_prodi, m.angkatan, m.nama_mahasiswa`;
+}
+
 /** Kartu ringkasan: semua TA yang sudah dimulai (DW3), per prodi dan angkatan. */
 export async function ringkasanTa(dw: PrismaClient, f: Filter) {
   const [total, perProdi, perAngkatan] = await Promise.all([

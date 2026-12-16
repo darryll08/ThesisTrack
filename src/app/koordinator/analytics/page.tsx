@@ -5,8 +5,8 @@ import { requireRole } from "@/lib/auth";
 import { formatJakartaDate, formatJakartaDateTime } from "@/lib/date-display";
 import { dwRead } from "@/lib/dw/client";
 import {
-  DURASI, FREKUENSI, RISIKO, bimbingan, bimbinganDetail, filterOptions, parseFilter, penyelesaian,
-  penyelesaianDetail, performaDosen, progres, progresDetail, ringkasanTa, type Filter,
+  DURASI, FREKUENSI, RISIKO, bimbingan, bimbinganDetail, filterOptions, parseFilter, parseRingkasan, penyelesaian,
+  penyelesaianDetail, performaDosen, progres, progresDetail, ringkasanDetail, ringkasanTa, type Filter, type PilihanRingkasan,
 } from "@/lib/dw/queries";
 
 const KEYS = ["tahun", "semester", "prodi", "angkatan", "risiko", "frekuensi", "durasi", "dsort", "dtab"] as const;
@@ -41,17 +41,18 @@ function parseDrill(params: Params) {
   return { dw: dd as "dw1" | "dw2" | "dw3", perKey, prodi, kategori: kat };
 }
 
-async function loadWarehouse(f: Filter, drill: ReturnType<typeof parseDrill>) {
+async function loadWarehouse(f: Filter, drill: ReturnType<typeof parseDrill>, pilihan: PilihanRingkasan | null) {
   const dw = dwRead();
   if (!dw) return { state: "unconfigured" as const };
   try {
-    const [options, ringkas, dw1, dw2, dosen, dw3, detail] = await Promise.all([
+    const [options, ringkas, dw1, dw2, dosen, dw3, detail, daftar] = await Promise.all([
       filterOptions(dw), ringkasanTa(dw, f), progres(dw, f), bimbingan(dw, f), performaDosen(dw, f), penyelesaian(dw, f),
       drill?.dw === "dw1" ? progresDetail(dw, f, drill.perKey, drill.prodi, drill.kategori)
         : drill?.dw === "dw2" ? bimbinganDetail(dw, f, drill.perKey, drill.prodi, drill.kategori)
           : drill?.dw === "dw3" ? penyelesaianDetail(dw, f, drill.perKey, drill.prodi, drill.kategori) : null,
+      pilihan ? ringkasanDetail(dw, f, pilihan) : null,
     ]);
-    return { state: "ready" as const, options, ringkas, dw1, dw2, dosen, dw3, detail };
+    return { state: "ready" as const, options, ringkas, dw1, dw2, dosen, dw3, detail, daftar };
   } catch (error) {
     console.error("Dashboard DW gagal dibaca", error);
     return { state: "error" as const };
@@ -64,7 +65,8 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/koordi
   const f = parseFilter(params);
   const baris = "periode";
   const drill = parseDrill(params);
-  const warehouse = await loadWarehouse(f, drill);
+  const pilihan = parseRingkasan(params.ring);
+  const warehouse = await loadWarehouse(f, drill, pilihan);
   const drillHref = (dd: string) => (perKey: number, prodi: string, kategori: string) =>
     `${hrefWith(params, { dd, dper: perKey, dprodi: prodi, dkat: kategori })}#${dd}`;
   const closeDrill = (dd: string) => `${hrefWith(params, {})}#${dd}`;
@@ -94,7 +96,12 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/koordi
         </form>
       </section>
 
-      <Ringkasan data={warehouse.ringkas} />
+      <div id="ringkasan" className="space-y-4">
+        <Ringkasan data={warehouse.ringkas} aktif={typeof params.ring === "string" ? params.ring : null} href={(ring) => `${hrefWith(params, { ring })}#ringkasan`} />
+        {pilihan && warehouse.daftar ? <DrillPanel title={`${judulRingkasan(pilihan)} · ${warehouse.daftar.length} mahasiswa`} close={closeDrill("ringkasan")}
+          head={["No", "NIM", "Mahasiswa", "Prodi", "Angkatan", "Semester mulai", "Status", "Lama (semester)"]}
+          rows={warehouse.daftar.map((r, i) => [String(i + 1), r.nim ?? "—", r.nama, r.prodi, String(r.angkatan ?? "—"), r.mulai, r.selesai ? "Selesai" : "Belum selesai", String(r.durasi_semester)])} /> : null}
+      </div>
 
       <section id="dw1" className="olap-panel">
         <div className="section-title"><p className="eyebrow">PROGRES DAN RISIKO</p><h2>Risiko Keterlambatan per {perLabel}</h2></div>
@@ -139,7 +146,12 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/koordi
   </main>;
 }
 
-function Ringkasan({ data }: { data: Awaited<ReturnType<typeof ringkasanTa>> }) {
+const judulRingkasan = ({ jenis, nilai }: PilihanRingkasan) =>
+  jenis === "semua" ? "Semua tugas akhir" : jenis === "status" ? (nilai === "selesai" ? "Selesai" : "Belum selesai")
+    : jenis === "prodi" ? `Prodi ${nilai}` : nilai === "-" ? "Tanpa angkatan" : `Angkatan ${nilai}`;
+
+/** Kartu ringkasan; setiap angka membuka daftar mahasiswanya. */
+function Ringkasan({ data, aktif, href }: { data: Awaited<ReturnType<typeof ringkasanTa>>; aktif: string | null; href: (ring: string) => string }) {
   const persenSelesai = data.total ? (data.selesai / data.total) * 100 : 0;
   return <section className="ta-summary" aria-label="Ringkasan tugas akhir">
     <div className="ta-card">
@@ -152,24 +164,27 @@ function Ringkasan({ data }: { data: Awaited<ReturnType<typeof ringkasanTa>> }) 
       </div>
       <div className="ta-card-body">
         <p className="ta-card-title">Tugas akhir</p>
-        <p className="ta-card-number">{data.total}</p>
-        <p className="ta-legend"><span><i className="is-selesai" />Selesai <b>{data.selesai}</b></span><span><i className="is-aktif" />Belum selesai <b>{data.total - data.selesai}</b></span></p>
+        <p className="ta-card-number"><Link href={href("semua")} aria-label={`Lihat ${data.total} mahasiswa`}>{data.total}</Link></p>
+        <p className="ta-legend"><Link href={href("status:selesai")}><i className="is-selesai" />Selesai <b>{data.selesai}</b></Link><Link href={href("status:belum")}><i className="is-aktif" />Belum selesai <b>{data.total - data.selesai}</b></Link></p>
       </div>
     </div>
-    <Bars title="Per prodi" rows={data.perProdi} total={data.total} />
-    <Bars title="Per angkatan" rows={data.perAngkatan} total={data.total} />
+    <Bars title="Per prodi" rows={data.perProdi} total={data.total} jenis="prodi" aktif={aktif} href={href} />
+    <Bars title="Per angkatan" rows={data.perAngkatan} total={data.total} jenis="angkatan" aktif={aktif} href={href} />
   </section>;
 }
 
-function Bars({ title, rows, total }: { title: string; rows: { label: string; n: number }[]; total: number }) {
+function Bars({ title, rows, total, jenis, aktif, href }: {
+  title: string; rows: { label: string; n: number }[]; total: number; jenis: string; aktif: string | null; href: (ring: string) => string;
+}) {
   const max = Math.max(1, ...rows.map((r) => r.n));
   return <div className="ta-bars">
     <p className="ta-card-title">{title}</p>
-    {rows.map((r) => <div key={r.label} className="ta-bar-row">
+    {rows.map((r) => <Link key={r.label} href={href(`${jenis}:${r.label}`)} aria-label={`Lihat ${r.n} mahasiswa ${jenis} ${r.label}`}
+      className={`ta-bar-row${aktif === `${jenis}:${r.label}` ? " is-aktif" : ""}`}>
       <span>{r.label}</span>
       <span className="ta-bar-track"><i style={{ width: `${(r.n / max) * 100}%` }} /></span>
       <b>{r.n} <small>({pct(r.n, total)})</small></b>
-    </div>)}
+    </Link>)}
     {!rows.length ? <p className="text-sm text-slate-600">Tidak ada data.</p> : null}
   </div>;
 }
@@ -242,7 +257,7 @@ function jumlahBimbingan(rows: { per_key: number; prodi: string; n: number }[]) 
 function DrillPanel({ title, close, head, rows }: { title: string; close: string; head: string[]; rows: string[][] }) {
   return <div className="olap-drill">
     <div className="flex items-center justify-between gap-3"><h3>{title}</h3><Link href={close} className="rounded border border-slate-300 px-3 py-1.5 text-sm">Tutup</Link></div>
-    <div className="overflow-x-auto"><table className="olap-table w-full"><thead><tr>{head.map((h) => <th key={h}>{h}</th>)}</tr></thead>
+    <div className="olap-drill-scroll"><table className="olap-table w-full"><thead><tr>{head.map((h) => <th key={h}>{h}</th>)}</tr></thead>
       <tbody>{rows.map((r, i) => <tr key={i}>{r.map((v, j) => <td key={j}>{v}</td>)}</tr>)}</tbody></table></div>
     {!rows.length ? <p className="py-2 text-sm text-slate-600">Tidak ada data.</p> : null}
   </div>;

@@ -364,6 +364,10 @@ a[aria-current] .nav-icon { border-color: #ffffff40; background: #ffffff12; colo
 .ta-summary .ta-card { width: auto; }
 .ta-bars { display: grid; align-content: start; gap: 9px; padding: 20px 24px; border: 1px solid #d9dfdd; border-radius: 6px; background: #fff; }
 .ta-bar-row { display: grid; grid-template-columns: 48px 1fr auto; align-items: center; gap: 10px; color: #34444e; font-size: 13px; font-variant-numeric: lining-nums tabular-nums; }
+a.ta-bar-row { margin: -3px -8px; padding: 3px 8px; border-radius: 4px; text-decoration: none; }
+a.ta-bar-row:hover, a.ta-bar-row.is-aktif { background: #eef3f7; }
+.ta-card-number a, .ta-legend a { color: inherit; text-decoration: none; }
+.ta-card-number a:hover, .ta-legend a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .ta-bar-track { height: 10px; border-radius: 3px; background: #eef1ef; }
 .ta-bar-track i { display: block; height: 100%; border-radius: 3px; background: hsl(205 55% 62% / .75); }
 .ta-bar-row b { color: #163c54; font-weight: 600; white-space: nowrap; }
@@ -403,6 +407,8 @@ a[aria-current] .nav-icon { border-color: #ffffff40; background: #ffffff12; colo
 .section-filter select { min-width: 190px; border: 1px solid #c9d0d3; border-radius: 4px; background: #fff; padding: 7px 8px; color: var(--ink); font-weight: 400; }
 .olap-drill { display: grid; gap: 10px; padding: 16px; border-left: 4px solid var(--role-accent); background: #f6f7f5; }
 .olap-drill h3 { font-size: 15px; font-weight: 700; }
+.olap-drill-scroll { max-height: 420px; overflow: auto; }
+.olap-drill-scroll th { position: sticky; top: 0; background: #f6f7f5; }
 @media (max-width: 640px) { .olap-panel { padding: 18px; } .olap-cols-label { font-size: 9px; } }
 .ta-card { display: flex; align-items: center; gap: 28px; width: fit-content; max-width: 100%; padding: 22px 32px 22px 24px; border: 1px solid #d9dfdd; border-radius: 6px; background: #fff; }
 .ta-card-body { display: grid; gap: 8px; }
